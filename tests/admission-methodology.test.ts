@@ -234,18 +234,38 @@ describe("Auth session, Uzbek speech & Fullscreen zero-text check", () => {
       lastCompletedAt: baseNow.toISOString(),
       lastNotifiedStartIso: null,
       questionsAsked: 1,
+      dailyQuestionsAsked: 0,
+      dailyQuestionsDate: null,
+      completedTasks: [0, 2],
       createdAt: baseNow.toISOString(),
       updatedAt: baseNow.toISOString(),
     };
 
-    const waitingStatus = evaluateEnrollmentStatus(waitingRecord, baseNow);
+    const waitingStatus = evaluateEnrollmentStatus(waitingRecord, baseNow, "PRO");
     expect(waitingStatus.isLessonOpenNow).toBe(false);
     expect(waitingStatus.statusMessage).toBe("Keyingi darsga tayyorgarlik qiling");
 
     const insideWindow = new Date(start.getTime() + 15 * 60 * 1000);
-    const openStatus = evaluateEnrollmentStatus(waitingRecord, insideWindow);
+    const openStatus = evaluateEnrollmentStatus(waitingRecord, insideWindow, "PRO");
     expect(openStatus.isLessonOpenNow).toBe(true);
     expect(openStatus.remainingLessonSeconds).toBe(105 * 60);
+
+    // Free user gets Days 1..3 open, and starting Day 4 is gated to PRO/MAX
+    const freeDay2Status = evaluateEnrollmentStatus(waitingRecord, insideWindow, "FREE");
+    expect(freeDay2Status.requiresProUpgrade).toBe(false);
+    expect(freeDay2Status.isLessonOpenNow).toBe(true);
+
+    const day4Record: StoredApplicationRecord = {
+      ...waitingRecord,
+      currentDayNumber: 4,
+    };
+    const freeDay4Status = evaluateEnrollmentStatus(day4Record, insideWindow, "FREE");
+    expect(freeDay4Status.requiresProUpgrade).toBe(true);
+    expect(freeDay4Status.isLessonOpenNow).toBe(false);
+
+    const maxDay4Status = evaluateEnrollmentStatus(day4Record, insideWindow, "MAX");
+    expect(maxDay4Status.requiresProUpgrade).toBe(false);
+    expect(maxDay4Status.isLessonOpenNow).toBe(true);
   });
 
   it("keeps FullscreenAiLesson strictly text-free in JSX markup", () => {

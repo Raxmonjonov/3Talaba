@@ -22,7 +22,7 @@ export default async function DarsPage({ searchParams }: DarsPageProps) {
   await dispatchDueLessonStartEmails();
   const existingEnrollment = await getSingleUserEnrollment(user.id);
   const existingStatus = existingEnrollment
-    ? evaluateEnrollmentStatus(existingEnrollment)
+    ? evaluateEnrollmentStatus(existingEnrollment, user.plan ?? "FREE")
     : null;
 
   const params = await searchParams;

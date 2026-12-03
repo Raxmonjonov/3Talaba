@@ -4,6 +4,14 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { isPostgresConfigured } from "@/lib/env";
 import { sendLessonStartedEmail } from "@/lib/email/mailer";
+import { notifyNewLeadTelegram } from "@/lib/notifications/telegram";
+import {
+  FREE_MAX_LESSON_DAY,
+  getDailyVoiceLimitForPlan,
+  getTashkentDateKey,
+  isPaidPlan,
+  type SubscriptionTier,
+} from "@/lib/billing/plans";
 
 export const LESSON_DURATION_MINUTES = 120; // 2 hours
 export const LESSON_DURATION_MS = LESSON_DURATION_MINUTES * 60 * 1000;
@@ -31,6 +39,9 @@ export interface StoredApplicationRecord {
   lastCompletedAt: string | null;
   lastNotifiedStartIso: string | null;
   questionsAsked: number;
+  dailyQuestionsAsked: number;
+  dailyQuestionsDate: string | null;
+  completedTasks: number[];
   createdAt: string;
   updatedAt: string;
 }
@@ -38,10 +49,50 @@ export interface StoredApplicationRecord {
 export interface EvaluatedEnrollmentStatus {
   enrollment: StoredApplicationRecord;
   isLessonOpenNow: boolean;
+  requiresProUpgrade: boolean;
   remainingLessonSeconds: number;
   msUntilNextLesson: number;
+  dailyVoiceQuestionsUsed: number;
+  dailyVoiceQuestionsLimit: number;
   statusMessage: string;
   formattedWindowLabel: string;
+}
+
+let appColumnsEnsured = false;
+
+async function ensureApplicationExtraColumns(): Promise<void> {
+  if (appColumnsEnsured || !isPostgresConfigured()) return;
+  try {
+    await db.$executeRawUnsafe(
+      `ALTER TABLE "AdmissionApplication" ADD COLUMN IF NOT EXISTS "dailyQuestionsAsked" INTEGER NOT NULL DEFAULT 0;`,
+    );
+    await db.$executeRawUnsafe(
+      `ALTER TABLE "AdmissionApplication" ADD COLUMN IF NOT EXISTS "dailyQuestionsDate" TEXT;`,
+    );
+    await db.$executeRawUnsafe(
+      `ALTER TABLE "AdmissionApplication" ADD COLUMN IF NOT EXISTS "completedTasksJson" TEXT NOT NULL DEFAULT '[]';`,
+    );
+    appColumnsEnsured = true;
+  } catch {
+    // fallback handles gracefully
+  }
+}
+
+function parseCompletedTasks(raw: unknown): number[] {
+  if (Array.isArray(raw)) {
+    return raw
+      .map((n) => Number(n))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n < 20);
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      return parseCompletedTasks(parsed);
+    } catch {
+      return [];
+    }
+  }
+  return [];
 }
 
 /**
@@ -86,7 +137,6 @@ export function rollForwardExpiredWindowIfNeeded(
     return { updated: record, changed: false };
   }
 
-  // Check today's fixed slot first (if student didn't already finish a lesson today)
   const completedToday =
     record.lastCompletedAt &&
     new Date(record.lastCompletedAt).toDateString() === now.toDateString();
@@ -137,27 +187,46 @@ export function formatUzbekLessonWindow(startIso: string, endIso: string): strin
 
 export function evaluateEnrollmentStatus(
   rawRecord: StoredApplicationRecord,
-  now: Date = new Date(),
+  nowOrPlan: Date | SubscriptionTier = new Date(),
+  maybePlan?: SubscriptionTier,
 ): EvaluatedEnrollmentStatus {
+  const now = nowOrPlan instanceof Date ? nowOrPlan : new Date();
+  const plan: SubscriptionTier =
+    typeof nowOrPlan === "string" ? nowOrPlan : (maybePlan ?? "FREE");
+
   const { updated } = rollForwardExpiredWindowIfNeeded(rawRecord, now);
   const startMs = new Date(updated.nextLessonStartAt).getTime();
   const endMs = new Date(updated.nextLessonEndAt).getTime();
   const nowMs = now.getTime();
 
-  const isLessonOpenNow = nowMs >= startMs && nowMs < endMs;
-  const remainingLessonSeconds = isLessonOpenNow
+  const requiresProUpgrade =
+    !isPaidPlan(plan) && updated.currentDayNumber > FREE_MAX_LESSON_DAY;
+
+  const isWindowActive = nowMs >= startMs && nowMs < endMs;
+  const isLessonOpenNow = isWindowActive && !requiresProUpgrade;
+  const remainingLessonSeconds = isWindowActive
     ? Math.max(0, Math.floor((endMs - nowMs) / 1000))
     : 0;
-  const msUntilNextLesson = isLessonOpenNow ? 0 : Math.max(0, startMs - nowMs);
+  const msUntilNextLesson = isWindowActive ? 0 : Math.max(0, startMs - nowMs);
+
+  const todayKey = getTashkentDateKey(now);
+  const dailyVoiceQuestionsUsed =
+    updated.dailyQuestionsDate === todayKey ? updated.dailyQuestionsAsked : 0;
+  const dailyVoiceQuestionsLimit = getDailyVoiceLimitForPlan(plan);
 
   return {
     enrollment: updated,
     isLessonOpenNow,
+    requiresProUpgrade,
     remainingLessonSeconds,
     msUntilNextLesson,
-    statusMessage: isLessonOpenNow
-      ? "Dars boshlandi — 2 soatlik jonli AI dars ochiq"
-      : "Keyingi darsga tayyorgarlik qiling",
+    dailyVoiceQuestionsUsed,
+    dailyVoiceQuestionsLimit,
+    statusMessage: requiresProUpgrade
+      ? "Bepul tarifdagi 3 ta dars yakunlandi — barcha darslarni ochish uchun Pro ($20) yoki Max ($100) tarifini faollashtiring"
+      : isLessonOpenNow
+        ? "Dars boshlandi — 2 soatlik jonli AI dars ochiq"
+        : "Keyingi darsga tayyorgarlik qiling",
     formattedWindowLabel: formatUzbekLessonWindow(
       updated.nextLessonStartAt,
       updated.nextLessonEndAt,
@@ -167,13 +236,14 @@ export function evaluateEnrollmentStatus(
 
 // ── Storage Layer (Strictly 1 Enrollment per User!) ──
 
-function hydrateLegacyRecord(raw: Partial<StoredApplicationRecord>): StoredApplicationRecord {
+function hydrateLegacyRecord(
+  raw: Partial<StoredApplicationRecord> & { completedTasksJson?: string },
+): StoredApplicationRecord {
   const now = new Date();
   const gradeId = raw.gradeId || "8-sinf";
   const slotHour = raw.dailySlotHour ?? computeAutoSlotHour(gradeId);
   const completedModules = raw.completedModules ?? 0;
 
-  // If legacy record already completed 7/7 modules, mark it as completed today and schedule tomorrow
   const nextWindow =
     completedModules >= 7 && !raw.nextLessonStartAt
       ? computeNextDayWindow(now, slotHour)
@@ -209,6 +279,9 @@ function hydrateLegacyRecord(raw: Partial<StoredApplicationRecord>): StoredAppli
       raw.lastCompletedAt ?? (completedModules >= 7 ? now.toISOString() : null),
     lastNotifiedStartIso: raw.lastNotifiedStartIso ?? null,
     questionsAsked: raw.questionsAsked ?? 0,
+    dailyQuestionsAsked: raw.dailyQuestionsAsked ?? 0,
+    dailyQuestionsDate: raw.dailyQuestionsDate ?? null,
+    completedTasks: parseCompletedTasks(raw.completedTasks ?? raw.completedTasksJson),
     createdAt: raw.createdAt || now.toISOString(),
     updatedAt: raw.updatedAt || now.toISOString(),
   };
@@ -221,8 +294,6 @@ async function readAllFallbackRecords(): Promise<StoredApplicationRecord[]> {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
 
-    // Deduplicate strictly: at most 1 record per userId!
-    // Prefer the record with the highest completedModules (e.g., #1 MIT 7/7) so duplicates vanish cleanly
     const byUser = new Map<string, StoredApplicationRecord>();
     const anonymous: StoredApplicationRecord[] = [];
 
@@ -254,7 +325,7 @@ async function writeAllFallbackRecords(records: StoredApplicationRecord[]): Prom
   await writeFile(path.join(dir, "applications.json"), JSON.stringify(records, null, 2), "utf8");
 }
 
-function mapDbRowToRecord(r: {
+interface RawDbAppRow {
   id: string;
   userId: string | null;
   userEmail: string | null;
@@ -277,34 +348,42 @@ function mapDbRowToRecord(r: {
   lastCompletedAt: Date | null;
   lastNotifiedStartIso: string | null;
   questionsAsked: number;
+  dailyQuestionsAsked?: number;
+  dailyQuestionsDate?: string | null;
+  completedTasksJson?: string;
   createdAt: Date;
   updatedAt: Date;
-}): StoredApplicationRecord {
+}
+
+function mapDbRowToRecord(r: RawDbAppRow): StoredApplicationRecord {
   return {
     id: r.id,
     userId: r.userId,
     userEmail: r.userEmail,
     fullName: r.fullName,
     phone: r.phone,
-    universityRank: r.universityRank,
+    universityRank: Number(r.universityRank),
     universityName: r.universityName,
     country: r.country,
     gradeId: r.gradeId,
     grade: r.grade,
     directionId: r.directionId,
     directionTitle: r.directionTitle,
-    completedModules: r.completedModules,
-    currentModuleIndex: r.currentModuleIndex,
-    currentDayNumber: r.currentDayNumber,
-    dailySlotHour: r.dailySlotHour,
-    lessonDurationMinutes: r.lessonDurationMinutes,
-    nextLessonStartAt: r.nextLessonStartAt.toISOString(),
-    nextLessonEndAt: r.nextLessonEndAt.toISOString(),
-    lastCompletedAt: r.lastCompletedAt ? r.lastCompletedAt.toISOString() : null,
+    completedModules: Number(r.completedModules),
+    currentModuleIndex: Number(r.currentModuleIndex),
+    currentDayNumber: Number(r.currentDayNumber),
+    dailySlotHour: Number(r.dailySlotHour),
+    lessonDurationMinutes: Number(r.lessonDurationMinutes),
+    nextLessonStartAt: new Date(r.nextLessonStartAt).toISOString(),
+    nextLessonEndAt: new Date(r.nextLessonEndAt).toISOString(),
+    lastCompletedAt: r.lastCompletedAt ? new Date(r.lastCompletedAt).toISOString() : null,
     lastNotifiedStartIso: r.lastNotifiedStartIso,
-    questionsAsked: r.questionsAsked,
-    createdAt: r.createdAt.toISOString(),
-    updatedAt: r.updatedAt.toISOString(),
+    questionsAsked: Number(r.questionsAsked),
+    dailyQuestionsAsked: Number(r.dailyQuestionsAsked ?? 0),
+    dailyQuestionsDate: r.dailyQuestionsDate ?? null,
+    completedTasks: parseCompletedTasks(r.completedTasksJson),
+    createdAt: new Date(r.createdAt).toISOString(),
+    updatedAt: new Date(r.updatedAt).toISOString(),
   };
 }
 
@@ -313,7 +392,11 @@ export async function getSingleUserEnrollment(
 ): Promise<StoredApplicationRecord | null> {
   if (isPostgresConfigured()) {
     try {
-      const row = await db.admissionApplication.findUnique({ where: { userId } });
+      await ensureApplicationExtraColumns();
+      const rows = await db.$queryRaw<RawDbAppRow[]>`
+        SELECT * FROM "AdmissionApplication" WHERE "userId" = ${userId} LIMIT 1
+      `;
+      const row = rows[0];
       if (!row) return null;
       const mapped = mapDbRowToRecord(row);
       const { updated, changed } = rollForwardExpiredWindowIfNeeded(mapped);
@@ -348,14 +431,6 @@ export async function getSingleUserEnrollment(
   return updated;
 }
 
-/**
- * O'quvchi tanlovini saqlaydi:
- * - Agar bu o'quvchida allaqachon tanlangan universitet bo'lsa, BOSHQA UNIVERSITET QO'SHILMAYDI!
- *   Faqat shu bitta yozuvning telefon/progress va keyingi dars jadvali yangilanadi.
- * - Agar birinchi marta ro'yxatdan o'tayotgan bo'lsa:
- *   - finishToday=false bo'lsa: bugungi birinchi 2 soatlik dars HOZIR ochiladi va emailga "Dars boshlandi" xati ketadi!
- *   - finishToday=true bo'lsa: bugungi dars tugatilib, ERTANGI avto-vaqtga 2 soatlik keyingi dars belgilanadi!
- */
 export async function enrollOrUpdateSingleTrack(params: {
   userId: string;
   userEmail: string;
@@ -378,7 +453,6 @@ export async function enrollOrUpdateSingleTrack(params: {
   const slotHour = existing?.dailySlotHour ?? computeAutoSlotHour(params.gradeId);
 
   if (existing) {
-    // LOCKED SINGLE UNIVERSITY: never overwrite university/grade/direction with a 2nd track!
     const nextSchedule = params.finishTodayLesson
       ? computeNextDayWindow(now, slotHour)
       : {
@@ -412,7 +486,8 @@ export async function enrollOrUpdateSingleTrack(params: {
 
     if (isPostgresConfigured()) {
       try {
-        const saved = await db.admissionApplication.update({
+        await ensureApplicationExtraColumns();
+        await db.admissionApplication.update({
           where: { userId: params.userId },
           data: {
             userEmail: updatedRecord.userEmail,
@@ -429,7 +504,8 @@ export async function enrollOrUpdateSingleTrack(params: {
             questionsAsked: updatedRecord.questionsAsked,
           },
         });
-        return { storage: "postgresql", application: mapDbRowToRecord(saved) };
+        const fresh = await getSingleUserEnrollment(params.userId);
+        return { storage: "postgresql", application: fresh ?? updatedRecord };
       } catch {
         // fallback below
       }
@@ -480,9 +556,23 @@ export async function enrollOrUpdateSingleTrack(params: {
     lastCompletedAt: params.finishTodayLesson ? now.toISOString() : null,
     lastNotifiedStartIso: shouldNotifyImmediateStart ? startIso : null,
     questionsAsked: params.questionsAsked ?? 0,
+    dailyQuestionsAsked: 0,
+    dailyQuestionsDate: getTashkentDateKey(now),
+    completedTasks: [],
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
   };
+
+  // Notify sales/admin Telegram immediately on new student enrollment!
+  void notifyNewLeadTelegram({
+    fullName: createdRecord.fullName,
+    phone: createdRecord.phone,
+    email: params.userEmail,
+    universityRank: createdRecord.universityRank,
+    universityName: createdRecord.universityName,
+    grade: createdRecord.grade,
+    directionTitle: createdRecord.directionTitle,
+  });
 
   if (shouldNotifyImmediateStart && params.userEmail) {
     void sendLessonStartedEmail({
@@ -498,6 +588,7 @@ export async function enrollOrUpdateSingleTrack(params: {
 
   if (isPostgresConfigured()) {
     try {
+      await ensureApplicationExtraColumns();
       const saved = await db.admissionApplication.create({
         data: {
           userId: createdRecord.userId,
@@ -544,22 +635,37 @@ export async function enrollOrUpdateSingleTrack(params: {
 
 export async function updateLessonModuleProgress(params: {
   userId: string;
-  currentModuleIndex: number;
-  completedModules: number;
+  currentModuleIndex?: number;
+  completedModules?: number;
+  completedTasks?: number[];
 }): Promise<void> {
   const existing = await getSingleUserEnrollment(params.userId);
   if (!existing) return;
 
-  const nextCompleted = Math.max(existing.completedModules, params.completedModules);
+  const nextModuleIdx = params.currentModuleIndex ?? existing.currentModuleIndex;
+  const nextCompleted =
+    params.completedModules !== undefined
+      ? Math.max(existing.completedModules, params.completedModules)
+      : existing.completedModules;
+  const nextTasks =
+    params.completedTasks !== undefined
+      ? Array.from(new Set(params.completedTasks.filter((n) => n >= 0 && n < 20))).sort(
+          (a, b) => a - b,
+        )
+      : existing.completedTasks;
+  const tasksJson = JSON.stringify(nextTasks);
+
   if (isPostgresConfigured()) {
     try {
-      await db.admissionApplication.update({
-        where: { userId: params.userId },
-        data: {
-          currentModuleIndex: params.currentModuleIndex,
-          completedModules: nextCompleted,
-        },
-      });
+      await ensureApplicationExtraColumns();
+      await db.$executeRaw`
+        UPDATE "AdmissionApplication"
+        SET "currentModuleIndex" = ${nextModuleIdx},
+            "completedModules" = ${nextCompleted},
+            "completedTasksJson" = ${tasksJson},
+            "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "userId" = ${params.userId}
+      `;
       return;
     } catch {
       // fallback below
@@ -571,8 +677,9 @@ export async function updateLessonModuleProgress(params: {
     r.userId === params.userId
       ? {
           ...r,
-          currentModuleIndex: params.currentModuleIndex,
+          currentModuleIndex: nextModuleIdx,
           completedModules: nextCompleted,
+          completedTasks: nextTasks,
           updatedAt: new Date().toISOString(),
         }
       : r,
@@ -584,10 +691,83 @@ export async function updateLessonModuleProgress(params: {
   }
 }
 
-/**
- * Barcha o'quvchilarning dars vaqti kelganligini tekshiradi va dars boshlangan zahoti
- * email manziliga "Dars boshlandi!" xabarini yuboradi (har bir 2 soatlik dars uchun 1 marta).
- */
+export async function consumeDailyVoiceQuestionQuota(params: {
+  userId: string;
+  plan: SubscriptionTier;
+}): Promise<{ allowed: boolean; used: number; limit: number }> {
+  const limit = getDailyVoiceLimitForPlan(params.plan);
+  const todayKey = getTashkentDateKey();
+  const existing = await getSingleUserEnrollment(params.userId);
+
+  // If student hasn't submitted step 5 yet (first-time onboarding lesson), track via in-memory/cookie-safe default or allow up to limit
+  if (!existing) {
+    return { allowed: true, used: 1, limit };
+  }
+
+  const currentUsed =
+    existing.dailyQuestionsDate === todayKey ? existing.dailyQuestionsAsked : 0;
+  if (currentUsed >= limit) {
+    return { allowed: false, used: currentUsed, limit };
+  }
+
+  const nextUsed = currentUsed + 1;
+
+  if (isPostgresConfigured()) {
+    try {
+      await ensureApplicationExtraColumns();
+      await db.$executeRaw`
+        UPDATE "AdmissionApplication"
+        SET "dailyQuestionsAsked" = ${nextUsed},
+            "dailyQuestionsDate" = ${todayKey},
+            "questionsAsked" = "questionsAsked" + 1,
+            "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "userId" = ${params.userId}
+      `;
+      return { allowed: true, used: nextUsed, limit };
+    } catch {
+      // fallback
+    }
+  }
+
+  const all = await readAllFallbackRecords();
+  const nextList = all.map((r) =>
+    r.userId === params.userId
+      ? {
+          ...r,
+          dailyQuestionsAsked: nextUsed,
+          dailyQuestionsDate: todayKey,
+          questionsAsked: r.questionsAsked + 1,
+          updatedAt: new Date().toISOString(),
+        }
+      : r,
+  );
+  try {
+    await writeAllFallbackRecords(nextList);
+  } catch {
+    // ignore
+  }
+  return { allowed: true, used: nextUsed, limit };
+}
+
+export async function listAllEnrollmentsForAdmin(): Promise<StoredApplicationRecord[]> {
+  if (isPostgresConfigured()) {
+    try {
+      await ensureApplicationExtraColumns();
+      const rows = await db.$queryRaw<RawDbAppRow[]>`
+        SELECT * FROM "AdmissionApplication" ORDER BY "createdAt" DESC LIMIT 300
+      `;
+      return rows.map(mapDbRowToRecord);
+    } catch {
+      // fallback
+    }
+  }
+
+  const all = await readAllFallbackRecords();
+  return all
+    .slice()
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
 export async function dispatchDueLessonStartEmails(now: Date = new Date()): Promise<number> {
   let sentCount = 0;
   const nowMs = now.getTime();

@@ -8,9 +8,10 @@ import { CampusFooter, CampusNavbar, DynamicAmbientBackground } from "@/componen
 
 interface AuthFormCardProps {
   mode: "login" | "register";
+  nextHref?: string;
 }
 
-export function AuthFormCard({ mode }: AuthFormCardProps) {
+export function AuthFormCard({ mode, nextHref = "/dars" }: AuthFormCardProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -19,6 +20,8 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isRegister = mode === "register";
+  const safeNext = nextHref.startsWith("/") && !nextHref.startsWith("//") ? nextHref : "/dars";
+  const nextQuery = safeNext !== "/dars" ? `?next=${encodeURIComponent(safeNext)}` : "";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +47,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
         return;
       }
 
-      router.push("/dars");
+      router.push(safeNext);
       router.refresh();
     } catch {
       setErrorMsg("Internet aloqasini tekshirib qaytadan urinib ko'ring.");
@@ -61,7 +64,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
         <section className="glass-panel w-full max-w-md rounded-[1.75rem] p-6 sm:p-8">
           <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl border border-white/12 bg-white/[0.03] p-1">
             <Link
-              href="/login"
+              href={`/login${nextQuery}`}
               className={`rounded-xl py-2.5 text-center text-xs font-extrabold transition sm:text-sm ${
                 !isRegister
                   ? "border border-[#c6f432]/65 bg-[#c6f432]/20 text-[#c6f432] shadow-[0_0_20px_rgba(198,244,50,0.22)]"
@@ -71,7 +74,7 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
               Kirish
             </Link>
             <Link
-              href="/register"
+              href={`/register${nextQuery}`}
               className={`rounded-xl py-2.5 text-center text-xs font-extrabold transition sm:text-sm ${
                 isRegister
                   ? "border border-[#c6f432]/65 bg-[#c6f432]/20 text-[#c6f432] shadow-[0_0_20px_rgba(198,244,50,0.22)]"
@@ -138,12 +141,19 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
             </div>
 
             <div>
-              <label
-                htmlFor="auth-password"
-                className="mb-1.5 block text-xs font-bold text-zinc-200"
-              >
-                Parol
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="auth-password" className="block text-xs font-bold text-zinc-200">
+                  Parol
+                </label>
+                {!isRegister && (
+                  <Link
+                    href="/parolni-tiklash"
+                    className="text-xs font-semibold text-[#c6f432] hover:underline"
+                  >
+                    Parolni unutdingizmi?
+                  </Link>
+                )}
+              </div>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                 <input
@@ -178,12 +188,24 @@ export function AuthFormCard({ mode }: AuthFormCardProps) {
               ) : (
                 <>
                   <span>
-                    {isRegister ? "Ro'yxatdan o'tish va Darsga kirish" : "Dars bo'limiga kirish"}
+                    {isRegister ? "Ro'yxatdan o'tish va Davom etish" : "Hisobga kirish"}
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
             </button>
+
+            <p className="pt-1 text-center text-[11px] leading-relaxed text-zinc-400">
+              Davom etish orqali siz{" "}
+              <Link href="/oferta" className="text-zinc-200 underline hover:text-[#c6f432]">
+                Ommaviy oferta
+              </Link>{" "}
+              va{" "}
+              <Link href="/maxfiylik" className="text-zinc-200 underline hover:text-[#c6f432]">
+                Maxfiylik siyosati
+              </Link>{" "}
+              shartlariga rozilik bildirasiz.
+            </p>
           </form>
         </section>
       </main>

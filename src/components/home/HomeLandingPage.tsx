@@ -88,31 +88,58 @@ const PROGRAMS = [
 const PLANS = [
   {
     id: "free",
+    planParam: null,
     name: "Boshlang'ich",
     price: "Bepul",
-    period: "doimiy",
-    description: "Platformani sinab ko'rish, yo'nalishni aniqlash va ilk jonli AI darsni o'tish uchun.",
+    subPrice: "$0",
+    period: "sinov",
+    badge: null,
+    description:
+      "Platformani ko'rish va dastlabki 3 ta darsda o'z yo'nalishingizni sinab ko'rish uchun.",
     features: [
+      "Faqat 3 ta dars (1–3-kun darslari ochiq)",
       "Top 300 universitet talablarini tekshirish",
       "3 savolli yo'nalish diagnostikasi",
-      "Fullscreen ovozli AI ustoz darsi (Probel suhbati bilan)",
-      "Bluetooth va Dinamik ovoz rejimlari",
-      "Shaxsiy 7 qadamli kirish checklisti",
+      "Sinov AI suhbat (kuniga 3 ta ovozli savol)",
+      "Boshlang'ich 7 qadamli kirish checklisti",
     ],
     highlighted: false,
   },
   {
     id: "pro",
-    name: "Pro Campus",
-    price: "149 000 so'm",
+    planParam: "PRO" as const,
+    name: "Pro",
+    price: "$20",
+    subPrice: "256 000 so'm",
     period: "oyiga",
-    description: "To'liq mentorlik kuzatuvi, cheksiz ovozli savol-javob va hujjatlar tahlili uchun.",
+    badge: "OMMABOP",
+    description:
+      "Barcha darslar va barcha o'quv funksiyalaridan to'liq foydalanish uchun (standart AI kvotasi bilan).",
     features: [
-      "Cheksiz Fullscreen AI ustoz muloqotlari",
-      "Barcha 300 ta universitet bo'yicha chuqur grant rejasi",
-      "Personal Statement va motivatsion xat tahlili",
-      "SAT 1500+ va IELTS 7.5+ haftalik nazorat grafigi",
-      "Mutaxassis bilan shaxsiy qabul konsultatsiyasi",
+      "Barcha darslar to'liq ochiq (har kuni 2 soatdan)",
+      "Barcha platforma funksiyalari va 300 ta oliygoh rejasi",
+      "SAT 1500+ va IELTS 7.5+ doimiy nazorat vazifalari",
+      "Standart AI muloqot (kuniga 15 ta ovozli savol)",
+      "Click va Uzum Bank QR orqali tezkor faollashtirish",
+    ],
+    highlighted: false,
+  },
+  {
+    id: "max",
+    planParam: "MAX" as const,
+    name: "Max",
+    price: "$100",
+    subPrice: "1 280 000 so'm",
+    period: "oyiga",
+    badge: "100% TO'LIQ AI",
+    description:
+      "Hech qanday AI cheklovlarisiz, shaxsiy AI ustoz bilan cheksiz jonli muloqot va maksimal natija uchun.",
+    features: [
+      "Barcha darslar va barcha funksiyalar to'liq ochiq",
+      "AI dan 100% TO'LIQ va CHEKSIZ ovozli foydalanish",
+      "Personal Statement va 100% grant bo'yicha chuqur AI tahlil",
+      "Uzluksiz Probel suhbatlari (kunlik cheklovlarsiz)",
+      "Maksimal javob tezligi va VIP ustuvorlik",
     ],
     highlighted: true,
   },
@@ -536,52 +563,87 @@ export function HomeLandingPage({ user }: HomeLandingPageProps) {
             </h2>
           </div>
 
-          <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
-            {PLANS.map((plan) => (
-              <div
-                key={plan.id}
-                className={`flex flex-col justify-between rounded-[1.75rem] p-7 ${
-                  plan.highlighted ? "glass-card-selected" : "glass-card"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xl font-black text-white">{plan.name}</h3>
-                    {plan.highlighted && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#c6f432] px-3 py-1 font-mono text-[11px] font-black text-[#0b0b0c]">
-                        <Crown className="h-3.5 w-3.5" /> TAVSIYA ETILADI
-                      </span>
-                    )}
-                  </div>
+          <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-3">
+            {PLANS.map((plan) => {
+              const targetCheckout = plan.planParam ? `/tolov?plan=${plan.planParam}` : startHref;
+              const linkHref = plan.planParam
+                ? user
+                  ? targetCheckout
+                  : `/register?next=${encodeURIComponent(targetCheckout)}`
+                : startHref;
 
-                  <div className="mt-4 flex items-baseline gap-2">
-                    <span className="font-mono text-3xl font-black text-white">{plan.price}</span>
-                    <span className="text-xs text-zinc-400">/ {plan.period}</span>
-                  </div>
-
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-300">{plan.description}</p>
-
-                  <ul className="mt-6 space-y-2.5 border-t border-white/10 pt-5">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2.5 text-xs text-zinc-200 sm:text-sm">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#c6f432]" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Link
-                  href={startHref}
-                  className={`mt-7 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold ${
-                    plan.highlighted ? "btn-neon" : "btn-gold"
+              return (
+                <div
+                  key={plan.id}
+                  className={`flex flex-col justify-between rounded-[1.75rem] p-7 ${
+                    plan.highlighted ? "glass-card-selected" : "glass-card"
                   }`}
                 >
-                  <span>{user ? "Dars bo'limiga o'tish" : "Hoziroq Boshlash"}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            ))}
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xl font-black text-white">{plan.name}</h3>
+                      {plan.badge && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-[10px] font-black ${
+                            plan.highlighted
+                              ? "bg-[#c6f432] text-[#0b0b0c]"
+                              : "border border-[#c6f432]/45 bg-[#c6f432]/15 text-[#c6f432]"
+                          }`}
+                        >
+                          <Crown className="h-3 w-3" /> {plan.badge}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex items-baseline gap-2">
+                      <span className="font-mono text-3xl font-black text-white">{plan.price}</span>
+                      <span className="text-xs text-zinc-400">/ {plan.period}</span>
+                    </div>
+                    {plan.subPrice !== "$0" && (
+                      <p className="mt-0.5 font-mono text-xs text-[#c6f432]">{plan.subPrice}</p>
+                    )}
+
+                    <p className="mt-2.5 text-xs leading-relaxed text-zinc-300">
+                      {plan.description}
+                    </p>
+
+                    <ul className="mt-6 space-y-2.5 border-t border-white/10 pt-5">
+                      {plan.features.map((f) => (
+                        <li
+                          key={f}
+                          className="flex items-start gap-2.5 text-xs text-zinc-200 sm:text-sm"
+                        >
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#c6f432]" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Link
+                    href={linkHref}
+                    className={`mt-7 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold ${
+                      plan.highlighted ? "btn-neon" : "btn-gold"
+                    }`}
+                  >
+                    <span>
+                      {plan.planParam === "MAX"
+                        ? user?.plan === "MAX"
+                          ? "MAX Faol — Darsga o'tish"
+                          : "Max ($100) Tanlash"
+                        : plan.planParam === "PRO"
+                          ? user?.plan === "PRO" || user?.plan === "MAX"
+                            ? "Obuna Faol — Darsga o'tish"
+                            : "Pro ($20) Tanlash"
+                          : user
+                            ? "Dars bo'limiga o'tish"
+                            : "3 ta Bepul Darsni Boshlash"}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              );
+            })}
           </div>
         </section>
 

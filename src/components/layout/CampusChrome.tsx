@@ -5,12 +5,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookmarkCheck,
+  Crown,
   LogOut,
   Mail,
   Maximize2,
   Menu,
   MessageCircle,
   Send,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/session";
@@ -107,9 +109,45 @@ export function CampusNavbar({ user }: { user: SessionUser | null }) {
         </nav>
 
         {/* Right Actions */}
-        <div className="hidden items-center gap-2.5 sm:flex">
+        <div className="hidden items-center gap-2 sm:flex">
           {user ? (
             <>
+              {user.role === "ADMIN" && (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#c6f432]/50 bg-[#c6f432]/12 px-3 py-2 text-xs font-extrabold text-[#c6f432] hover:bg-[#c6f432]/25"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Admin</span>
+                </Link>
+              )}
+
+              {user.plan === "MAX" ? (
+                <Link
+                  href="/tolov"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#c6f432] px-2.5 py-2 font-mono text-[11px] font-black text-[#0b0b0c]"
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  <span>MAX</span>
+                </Link>
+              ) : user.plan === "PRO" ? (
+                <Link
+                  href="/tolov?plan=MAX"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#c6f432]/20 px-2.5 py-2 font-mono text-[11px] font-black text-[#c6f432]"
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  <span>PRO</span>
+                </Link>
+              ) : (
+                <Link
+                  href="/tolov"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#c6f432]/45 bg-[#c6f432]/15 px-3 py-2 text-xs font-extrabold text-[#c6f432] hover:bg-[#c6f432]/25"
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  <span>Pro / Max</span>
+                </Link>
+              )}
+
               <Link
                 href="/kabinet"
                 className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white"
@@ -122,7 +160,7 @@ export function CampusNavbar({ user }: { user: SessionUser | null }) {
                 className="btn-neon inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
-                <span>Dars bo&apos;limi ({user.name.split(" ")[0]})</span>
+                <span>Dars ({user.name.split(" ")[0]})</span>
               </Link>
               <button
                 type="button"
@@ -179,6 +217,22 @@ export function CampusNavbar({ user }: { user: SessionUser | null }) {
             <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-3">
               {user ? (
                 <>
+                  {user.role === "ADMIN" && (
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl border border-[#c6f432]/50 bg-[#c6f432]/15 px-4 py-2.5 text-center text-sm font-extrabold text-[#c6f432]"
+                    >
+                      Admin Boshqaruv Paneli
+                    </Link>
+                  )}
+                  <Link
+                    href="/tolov"
+                    onClick={() => setMobileOpen(false)}
+                    className="glass-pill rounded-xl px-4 py-2.5 text-center text-sm font-bold text-[#c6f432]"
+                  >
+                    {user.plan === "PRO" ? "PRO Obunam" : "Pro Campus Xarid Qilish"}
+                  </Link>
                   <Link
                     href="/kabinet"
                     onClick={() => setMobileOpen(false)}
@@ -248,10 +302,9 @@ export function CampusFooter() {
               platformasi.
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] text-zinc-300">
-              <span className="glass-pill rounded-lg px-2.5 py-1">MIT &amp; Harvard</span>
-              <span className="glass-pill rounded-lg px-2.5 py-1">Oxford &amp; Cambridge</span>
-              <span className="glass-pill rounded-lg px-2.5 py-1">KAIST &amp; Yonsei</span>
-              <span className="glass-pill rounded-lg px-2.5 py-1">TUM &amp; ETH Zurich</span>
+              <span className="glass-pill rounded-lg px-2.5 py-1">CLICK QR</span>
+              <span className="glass-pill rounded-lg px-2.5 py-1">Uzum Bank QR</span>
+              <span className="glass-pill rounded-lg px-2.5 py-1">Top 300 Universitet</span>
             </div>
           </div>
 
@@ -277,32 +330,37 @@ export function CampusFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/#dasturlar" className="transition hover:text-[#c6f432]">
-                  100% Grant Strategiyasi
+                <Link href="/tolov" className="transition hover:text-[#c6f432]">
+                  Pro Campus Obunasi
                 </Link>
               </li>
             </ul>
           </nav>
 
-          {/* AI Vositalar */}
-          <nav aria-label="AI asboblar">
+          {/* Huquqiy ma'lumotlar */}
+          <nav aria-label="Huquqiy hujjatlar">
             <h4 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-white">
-              Flux AI Tizimi
+              Ma&apos;lumot va Huquq
             </h4>
             <ul className="space-y-2 text-xs font-medium text-zinc-300">
               <li>
-                <Link href="/dars" className="transition hover:text-[#c6f432]">
-                  Fullscreen Matnsiz AI Dars
+                <Link href="/oferta" className="transition hover:text-[#c6f432]">
+                  Ommaviy oferta (Shartnoma)
                 </Link>
               </li>
               <li>
-                <Link href="/#tekshirgich" className="transition hover:text-[#c6f432]">
-                  300 Universitet Ball Tekshirgichi
+                <Link href="/maxfiylik" className="transition hover:text-[#c6f432]">
+                  Maxfiylik siyosati
                 </Link>
               </li>
               <li>
                 <Link href="/kabinet" className="transition hover:text-[#c6f432]">
-                  Shaxsiy 7 Qadamli Reja
+                  Shaxsiy o&apos;quv kabineti
+                </Link>
+              </li>
+              <li>
+                <Link href="/#faq" className="transition hover:text-[#c6f432]">
+                  Ko&apos;p so&apos;raladigan savollar
                 </Link>
               </li>
             </ul>
@@ -339,13 +397,15 @@ export function CampusFooter() {
                 </div>
               </a>
               <a
-                href="mailto:support@flux.uz"
+                href="mailto:Flux_companiy@protonmail.com"
                 className="glass-pill flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs"
               >
                 <Mail className="h-4 w-4 text-[#c6f432]" />
-                <div>
+                <div className="min-w-0">
                   <span className="block text-[10px] text-zinc-400">Email</span>
-                  <span className="font-bold text-white">support@flux.uz</span>
+                  <span className="block truncate font-bold text-white">
+                    Flux_companiy@protonmail.com
+                  </span>
                 </div>
               </a>
             </div>
@@ -354,10 +414,14 @@ export function CampusFooter() {
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-zinc-400">
           <p>© {new Date().getFullYear()} Flux Campus. Barcha huquqlar himoyalangan.</p>
-          <div className="flex items-center gap-4">
-            <span>Bluetooth &amp; Dinamik Ovozli AI</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/oferta" className="hover:text-[#c6f432]">
+              Ommaviy oferta
+            </Link>
             <span aria-hidden="true">•</span>
-            <span>100% Tabiiy O&apos;zbek Tilida</span>
+            <Link href="/maxfiylik" className="hover:text-[#c6f432]">
+              Maxfiylik siyosati
+            </Link>
           </div>
         </div>
       </div>

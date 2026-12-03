@@ -17,7 +17,9 @@ export default async function KabinetPage() {
 
   await dispatchDueLessonStartEmails();
   const enrollment = await getSingleUserEnrollment(user.id);
-  const status = enrollment ? evaluateEnrollmentStatus(enrollment) : null;
+  const status = enrollment
+    ? evaluateEnrollmentStatus(enrollment, user.plan ?? "FREE")
+    : null;
 
   return <StudentCabinetView user={user} status={status} />;
 }

@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth/session";
+import { consumeDailyVoiceQuestionQuota } from "@/lib/applications/store";
+import { getDailyVoiceLimitForPlan } from "@/lib/billing/plans";
 import { findUniversityByRank, TOP_300_UNIVERSITIES } from "@/lib/data/universities";
 import {
   buildSmartAdmissionReply,
@@ -6,9 +9,12 @@ import {
   getCountryProfile,
   GRADE_OPTIONS,
 } from "@/lib/data/methodology";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { cleanTextForSpeech } from "@/lib/voice/uz-speech";
 
 export const dynamic = "force-dynamic";
+
+const MAX_AUDIO_BYTES = 6 * 1024 * 1024; // 6 MB
 
 interface HistoryTurn {
   role: "student" | "mentor";
@@ -55,6 +61,7 @@ const GEMINI_CHAT_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.5-flash",
   "gemini-3.1-flash-lite",
+  "gemini-2.5-flash",
 ] as const;
 
 async function askGeminiWithAudioOrText(params: {
@@ -233,6 +240,81 @@ async function askOpenAiFallback(params: {
 }
 
 export async function POST(req: Request) {
+  const user = await getCurrentUser(req);
+  if (!user) {
+    return NextResponse.json(
+      { error: "Ovozli savol berish uchun tizimga kiring." },
+      { status: 401 },
+    );
+  }
+
+  const ip = getClientIp(req);
+  const burstRl = checkRateLimit({
+    key: `voice-turn:${user.id}:${ip}`,
+    limit: 12,
+    windowMs: 60_000,
+  });
+  if (!burstRl.allowed) {
+    return NextResponse.json(
+      {
+        ok: true,
+        provider: "rate-limit",
+        transcript: "",
+        reply: cleanTextForSpeech(
+          "Biroz shoshilmang, savollarni ketma-ket juda tez yubordingiz. Bir necha soniyadan so'ng yana probelni bosib so'rashingiz mumkin.",
+        ),
+      },
+      { status: 429 },
+    );
+  }
+
+  const userPlan = user.plan ?? "FREE";
+  const dailyPlanLimit = getDailyVoiceLimitForPlan(userPlan);
+
+  // Enforce in-session daily limit even before step 5 enrollment is saved
+  if (userPlan !== "MAX") {
+    const inMemoryQuota = checkRateLimit({
+      key: `voice-tier-daily:${userPlan}:${user.id}`,
+      limit: dailyPlanLimit,
+      windowMs: 24 * 60 * 60_000,
+    });
+    if (!inMemoryQuota.allowed) {
+      return NextResponse.json({
+        ok: true,
+        provider: "plan-gate",
+        requiresProUpgrade: userPlan === "FREE",
+        requiresMaxUpgrade: userPlan === "PRO",
+        transcript: "",
+        reply: cleanTextForSpeech(
+          userPlan === "PRO"
+            ? "Pro tarifidagi bugungi o'n beshta ovozli savol limitingiz tugadi. Darsni tinglashda davom etishingiz mumkin, sun'iy intellektdan hech qanday cheklovsiz to'liq foydalanish uchun esa Max tarifiga o'ting."
+            : "Bepul tarifdagi bugungi uchta ovozli savol limitingiz tugadi. Barcha darslar uchun Pro, cheksiz sun'iy intellekt suhbati uchun esa Max tarifiga o'ting.",
+        ),
+      });
+    }
+  }
+
+  const dbQuota = await consumeDailyVoiceQuestionQuota({
+    userId: user.id,
+    plan: userPlan,
+  });
+  if (!dbQuota.allowed) {
+    return NextResponse.json({
+      ok: true,
+      provider: "plan-gate",
+      requiresProUpgrade: userPlan === "FREE",
+      requiresMaxUpgrade: userPlan === "PRO",
+      transcript: "",
+      reply: cleanTextForSpeech(
+        userPlan === "MAX"
+          ? "Bugungi suhbat me'yoriga yetdingiz, ertaga yana davom ettiramiz."
+          : userPlan === "PRO"
+            ? "Pro tarifidagi bugungi o'n beshta ovozli savol limitingiz tugadi. Darsni tinglashda davom etishingiz mumkin, sun'iy intellektdan to'liq va cheksiz foydalanish uchun Max tarifiga o'ting."
+            : "Bepul tarifdagi bugungi uchta ovozli savol limitingiz tugadi. Barcha darslar uchun Pro, to'liq sun'iy intellekt uchun esa Max tarifiga o'ting.",
+      ),
+    });
+  }
+
   let audioBuffer: Buffer | null = null;
   let audioMimeType = "audio/webm";
   let browserTranscript = "";
@@ -249,11 +331,17 @@ export async function POST(req: Request) {
       const form = await req.formData();
       const audioEntry = form.get("audio");
       if (audioEntry && typeof audioEntry !== "string") {
+        if (audioEntry.size > MAX_AUDIO_BYTES) {
+          return NextResponse.json(
+            { error: "Ovozli yozuv hajmi juda katta (maksimum 6 MB)." },
+            { status: 413 },
+          );
+        }
         audioMimeType = audioEntry.type || "audio/webm";
         const ab = await audioEntry.arrayBuffer();
         audioBuffer = Buffer.from(ab);
       }
-      browserTranscript = String(form.get("browserTranscript") ?? "").trim();
+      browserTranscript = String(form.get("browserTranscript") ?? "").trim().slice(0, 1200);
       universityRank = Number(form.get("universityRank") ?? 1) || 1;
       gradeId = String(form.get("gradeId") ?? "9-sinf");
       directionId = String(form.get("directionId") ?? "cs-ai");
@@ -267,7 +355,7 @@ export async function POST(req: Request) {
       }
     } else {
       const json = (await req.json()) as Record<string, unknown>;
-      browserTranscript = String(json.browserTranscript ?? "").trim();
+      browserTranscript = String(json.browserTranscript ?? "").trim().slice(0, 1200);
       universityRank = Number(json.universityRank ?? 1) || 1;
       gradeId = String(json.gradeId ?? "9-sinf");
       directionId = String(json.directionId ?? "cs-ai");
@@ -300,7 +388,6 @@ export async function POST(req: Request) {
     currentModuleIndex,
   });
 
-  // 1. Gemini 2.5 Flash Multimodal (Audio + Context)
   if ((audioBuffer && audioBuffer.byteLength > 600) || browserTranscript) {
     const geminiResult = await askGeminiWithAudioOrText({
       audioBuffer,
@@ -315,10 +402,11 @@ export async function POST(req: Request) {
         provider: "gemini",
         transcript: geminiResult.transcript,
         reply: geminiResult.reply,
+        quotaUsed: dbQuota.used,
+        quotaLimit: dbQuota.limit,
       });
     }
 
-    // 2. OpenAI Whisper + GPT-4o-mini Fallback
     const openAiResult = await askOpenAiFallback({
       audioBuffer,
       audioMimeType,
@@ -332,11 +420,12 @@ export async function POST(req: Request) {
         provider: "openai",
         transcript: openAiResult.transcript,
         reply: openAiResult.reply,
+        quotaUsed: dbQuota.used,
+        quotaLimit: dbQuota.limit,
       });
     }
   }
 
-  // 3. Built-in Smart Uzbek Admission Expert
   const fallbackReply = buildSmartAdmissionReply({
     question: browserTranscript,
     university,
@@ -350,5 +439,7 @@ export async function POST(req: Request) {
     provider: "local-expert",
     transcript: browserTranscript,
     reply: cleanTextForSpeech(fallbackReply),
+    quotaUsed: dbQuota.used,
+    quotaLimit: dbQuota.limit,
   });
 }

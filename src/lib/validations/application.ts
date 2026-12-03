@@ -25,8 +25,9 @@ export const applicationSubmitSchema = z.object({
 });
 
 export const lessonProgressPatchSchema = z.object({
-  currentModuleIndex: z.number().int().min(0).max(20),
-  completedModules: z.number().int().min(0).max(20),
+  currentModuleIndex: z.number().int().min(0).max(20).optional(),
+  completedModules: z.number().int().min(0).max(20).optional(),
+  completedTasks: z.array(z.number().int().min(0).max(20)).max(20).optional(),
   finishTodayLesson: z.boolean().optional().default(false),
   questionsAsked: z.number().int().min(0).max(200).optional().default(0),
 });

@@ -6,6 +6,7 @@ import {
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
 } from "@/lib/auth/session";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Email manzilni to'g'ri kiriting"),
@@ -13,6 +14,24 @@ const loginSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit({
+    key: `auth:login:${ip}`,
+    limit: 12,
+    windowMs: 15 * 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        error: `Juda ko'p urinish. ${rl.retryAfterSec} soniyadan so'ng qaytadan urinib ko'ring.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rl.retryAfterSec) },
+      },
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();

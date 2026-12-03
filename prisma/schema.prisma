@@ -15,6 +15,7 @@ enum UserRole {
 enum SubscriptionPlan {
   FREE
   PRO
+  MAX
 }
 
 model User {
@@ -24,10 +25,13 @@ model User {
   passwordHash String?
   role         UserRole         @default(STUDENT)
   plan         SubscriptionPlan @default(FREE)
+  billingCycle String?
+  proExpiresAt DateTime?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
   @@index([createdAt])
+  @@index([plan])
 }
 
 model AdmissionApplication {
@@ -53,9 +57,55 @@ model AdmissionApplication {
   lastCompletedAt       DateTime?
   lastNotifiedStartIso  String?
   questionsAsked        Int       @default(0)
+  dailyQuestionsAsked   Int       @default(0)
+  dailyQuestionsDate    String?
+  completedTasksJson    String    @default("[]")
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @default(now()) @updatedAt
 
   @@index([createdAt])
   @@index([nextLessonStartAt])
+}
+
+model PaymentOrder {
+  id               String    @id
+  numericId        Int       @unique @default(autoincrement())
+  userId           String
+  userEmail        String
+  userName         String
+  plan             String    @default("PRO")
+  billingCycle     String    @default("monthly")
+  amountUzs        Int
+  provider         String
+  status           String    @default("PENDING")
+  providerTxId     String?
+  paymeState       Int?
+  paymeCreateTime  BigInt?
+  paymePerformTime BigInt?
+  paymeCancelTime  BigInt?
+  paymeReason      Int?
+  customerPhone    String?
+  paymentNumber    String?
+  receiptNote      String?
+  paidAt           DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([provider, providerTxId])
+  @@index([createdAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
 }

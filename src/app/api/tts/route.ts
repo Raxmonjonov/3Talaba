@@ -3,6 +3,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getCountryProfile } from "@/lib/data/methodology";
+import { TOP_300_UNIVERSITIES } from "@/lib/data/universities";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { cleanTextForSpeech } from "@/lib/voice/uz-speech";
 import { normalizeGeminiAudioToWav } from "@/lib/voice/wav-normalizer";
 
@@ -13,8 +17,28 @@ const ttsBodySchema = z.object({
   voice: z.enum(["Aoede", "Puck", "Charon", "Kore", "Fenrir"]).optional(),
 });
 
-// Barcha darslarda 100% BIR XIL Gemini Neural ovoz ("Puck") ishlatilishi uchun
-// har bir modelning alohida RPM kvotasidan navbat bilan foydalanamiz (OpenAI robot ovoziga TUSHMAYDI!)
+// Landing hero demo ranks allowed for unauthenticated visitors (strictly bounded)
+const ALLOWED_GUEST_DEMO_CLEAN_TEXTS = new Set(
+  [1, 4, 34, 53, 98].flatMap((rank) => {
+    const uni = TOP_300_UNIVERSITIES.find((u) => u.rank === rank);
+    if (!uni) return [];
+    const profile = getCountryProfile(uni.country);
+    const full = cleanTextForSpeech(
+      `Salom! ${uni.name} dunyoda ${uni.rank}-o'rinda turadi. Bu yerga kirish uchun ${profile.languageSpoken}, hamda ${profile.scholarshipSpoken}. Keling, dars bo'limida hammasini birga o'rganamiz!`,
+    );
+    // LessonAudioEngine splits sentences into chunks, so allow exact substrings of the 5 hero demos
+    return [full];
+  }),
+);
+
+function isAllowedGuestDemoChunk(cleanedText: string): boolean {
+  if (!cleanedText || cleanedText.length > 520) return false;
+  for (const allowedFull of ALLOWED_GUEST_DEMO_CLEAN_TEXTS) {
+    if (allowedFull.includes(cleanedText)) return true;
+  }
+  return false;
+}
+
 const GEMINI_TTS_MODELS = [
   "gemini-3.1-flash-tts-preview",
   "gemini-2.5-flash-preview-tts",
@@ -138,7 +162,6 @@ async function synthesizeConsistentGeminiVoice(
     ...GEMINI_TTS_MODELS.slice(0, startIdx),
   ];
 
-  // Pass 1 across available Gemini TTS quota pools (all using the exact same prebuilt voice!)
   let sawRateLimit = false;
   for (const modelName of orderedModels) {
     const attempt = await requestSingleModel(apiKey, modelName, text, voice);
@@ -148,8 +171,6 @@ async function synthesizeConsistentGeminiVoice(
     }
   }
 
-  // If momentarily rate-limited by rapid lesson switching, wait briefly and retry Gemini
-  // instead of EVER switching to a different/robotic voice!
   if (sawRateLimit) {
     await new Promise((r) => setTimeout(r, 2200));
     for (const modelName of orderedModels.slice(0, 3)) {
@@ -161,16 +182,45 @@ async function synthesizeConsistentGeminiVoice(
   return null;
 }
 
-async function handleSynthesize(rawText: string, voice?: string): Promise<NextResponse> {
+async function authorizeAndSynthesize(
+  req: Request,
+  rawText: string,
+  voice?: string,
+): Promise<NextResponse> {
   const cleaned = cleanTextForSpeech(rawText);
   if (!cleaned) {
     return NextResponse.json({ error: "Empty speech text" }, { status: 400 });
   }
 
+  const user = await getCurrentUser(req);
+  const ip = getClientIp(req);
+
+  if (!user) {
+    if (!isAllowedGuestDemoChunk(cleaned)) {
+      return NextResponse.json({ error: "Ovozli dars uchun tizimga kiring" }, { status: 401 });
+    }
+    const guestRl = checkRateLimit({
+      key: `tts:guest:${ip}`,
+      limit: 18,
+      windowMs: 5 * 60_000,
+    });
+    if (!guestRl.allowed) {
+      return NextResponse.json({ error: "So'rovlar limiti tugadi" }, { status: 429 });
+    }
+  } else {
+    const userRl = checkRateLimit({
+      key: `tts:user:${user.id}`,
+      limit: 60,
+      windowMs: 5 * 60_000,
+    });
+    if (!userRl.allowed) {
+      return NextResponse.json({ error: "Ovozli so'rovlar juda tez yuborildi" }, { status: 429 });
+    }
+  }
+
   const effectiveVoice = voice ?? process.env.GEMINI_LIVE_VOICE?.trim() ?? "Puck";
   const cacheKey = `puck-v4:${effectiveVoice}:${cleaned}`;
 
-  // 1. Instant RAM cache
   const memHit = memoryCache.get(cacheKey);
   if (memHit) {
     return new NextResponse(new Uint8Array(memHit), {
@@ -183,7 +233,6 @@ async function handleSynthesize(rawText: string, voice?: string): Promise<NextRe
     });
   }
 
-  // 2. Persistent Disk cache (survives restarts & saves API quota!)
   const diskHit = await readDiskCache(cacheKey);
   if (diskHit) {
     if (memoryCache.size >= 160) {
@@ -201,7 +250,6 @@ async function handleSynthesize(rawText: string, voice?: string): Promise<NextRe
     });
   }
 
-  // 3. Deduplicate concurrent identical requests
   let pending = inflightRequests.get(cacheKey);
   if (!pending) {
     pending = synthesizeConsistentGeminiVoice(cleaned, effectiveVoice).finally(() => {
@@ -245,7 +293,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid TTS payload" }, { status: 400 });
   }
 
-  return handleSynthesize(parsed.data.text, parsed.data.voice);
+  return authorizeAndSynthesize(req, parsed.data.text, parsed.data.voice);
 }
 
 export async function GET(req: Request) {
@@ -261,5 +309,5 @@ export async function GET(req: Request) {
   if (!text.trim()) {
     return NextResponse.json({ error: "Missing text" }, { status: 400 });
   }
-  return handleSynthesize(text.slice(0, 3500), voice);
+  return authorizeAndSynthesize(req, text.slice(0, 3500), voice);
 }

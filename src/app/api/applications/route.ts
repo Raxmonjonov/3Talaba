@@ -23,8 +23,10 @@ export async function GET() {
   }
   await dispatchDueLessonStartEmails();
   const enrollment = await getSingleUserEnrollment(user.id);
-  const status = enrollment ? evaluateEnrollmentStatus(enrollment) : null;
-  return NextResponse.json({ ok: true, status });
+  const status = enrollment
+    ? evaluateEnrollmentStatus(enrollment, user.plan ?? "FREE")
+    : null;
+  return NextResponse.json({ ok: true, status, plan: user.plan ?? "FREE" });
 }
 
 export async function POST(req: Request) {
@@ -94,7 +96,7 @@ export async function POST(req: Request) {
     finishTodayLesson,
   });
 
-  const status = evaluateEnrollmentStatus(application);
+  const status = evaluateEnrollmentStatus(application, currentUser.plan ?? "FREE");
 
   return NextResponse.json(
     {
@@ -150,7 +152,7 @@ export async function PATCH(req: Request) {
     });
     return NextResponse.json({
       ok: true,
-      status: evaluateEnrollmentStatus(application),
+      status: evaluateEnrollmentStatus(application, currentUser.plan ?? "FREE"),
     });
   }
 
@@ -158,11 +160,14 @@ export async function PATCH(req: Request) {
     userId: currentUser.id,
     currentModuleIndex: parsed.data.currentModuleIndex,
     completedModules: parsed.data.completedModules,
+    completedTasks: parsed.data.completedTasks,
   });
 
   const refreshed = await getSingleUserEnrollment(currentUser.id);
   return NextResponse.json({
     ok: true,
-    status: refreshed ? evaluateEnrollmentStatus(refreshed) : null,
+    status: refreshed
+      ? evaluateEnrollmentStatus(refreshed, currentUser.plan ?? "FREE")
+      : null,
   });
 }

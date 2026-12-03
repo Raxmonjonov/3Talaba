@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   Award,
   CalendarClock,
   CheckCircle2,
   Circle,
   Clock,
+  Crown,
   GraduationCap,
   Lock,
   MailCheck,
@@ -37,10 +39,12 @@ function formatCountdown(ms: number): string {
 
 export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
   const router = useRouter();
-  const [checkedTasks, setCheckedTasks] = useState<Record<string, boolean>>({});
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
-
   const enrollment = status?.enrollment ?? null;
+
+  const [completedTasks, setCompletedTasks] = useState<number[]>(
+    () => enrollment?.completedTasks ?? [],
+  );
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     if (!enrollment) return;
@@ -50,23 +54,41 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
       const startMs = new Date(enrollment.nextLessonStartAt).getTime();
       const endMs = new Date(enrollment.nextLessonEndAt).getTime();
 
-      // If lesson window just opened right now, trigger email notification & refresh UI!
-      if (current >= startMs && current < endMs && !status?.isLessonOpenNow) {
-        void fetch("/api/cron/lesson-notifications").finally(() => {
+      if (current >= startMs && current < endMs && !status?.isLessonOpenNow && !status?.requiresProUpgrade) {
+        void fetch("/api/applications").finally(() => {
           router.refresh();
         });
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [enrollment, router, status?.isLessonOpenNow]);
+  }, [enrollment, router, status?.isLessonOpenNow, status?.requiresProUpgrade]);
 
-  const toggleTask = (key: string) => {
-    setCheckedTasks((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleTask = (idx: number) => {
+    setCompletedTasks((prev) => {
+      const next = prev.includes(idx)
+        ? prev.filter((item) => item !== idx)
+        : [...prev, idx].sort((a, b) => a - b);
+
+      void fetch("/api/applications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          completedTasks: next,
+          finishTodayLesson: false,
+        }),
+      }).catch(() => {});
+
+      return next;
+    });
   };
 
+  const userTier = user.plan ?? "FREE";
+  const isPaid = userTier === "PRO" || userTier === "MAX";
+  const requiresPro = Boolean(status?.requiresProUpgrade);
   const liveStartMs = enrollment ? new Date(enrollment.nextLessonStartAt).getTime() : 0;
   const liveEndMs = enrollment ? new Date(enrollment.nextLessonEndAt).getTime() : 0;
-  const isOpenLive = enrollment ? nowMs >= liveStartMs && nowMs < liveEndMs : false;
+  const isOpenLive =
+    enrollment && !requiresPro ? nowMs >= liveStartMs && nowMs < liveEndMs : false;
   const msUntilOpen = enrollment && !isOpenLive ? Math.max(0, liveStartMs - nowMs) : 0;
   const msRemainingInLesson = enrollment && isOpenLive ? Math.max(0, liveEndMs - nowMs) : 0;
 
@@ -86,10 +108,35 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
             </h1>
           </div>
 
-          <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-mono text-xs font-bold text-zinc-200">
-            <Lock className="h-3.5 w-3.5 text-[#c6f432]" />
-            <span>1 kunda 1 marta · 2 soat</span>
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {userTier === "MAX" ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#c6f432] px-3.5 py-2 font-mono text-xs font-black text-[#0b0b0c]">
+                <Crown className="h-3.5 w-3.5" />
+                <span>MAX · 100% AI</span>
+              </span>
+            ) : userTier === "PRO" ? (
+              <Link
+                href="/tolov?plan=MAX"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#c6f432]/65 bg-[#c6f432]/20 px-3.5 py-2 font-mono text-xs font-extrabold text-[#c6f432] hover:bg-[#c6f432]/30"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                <span>PRO FAOL · Max&apos;ga o&apos;tish</span>
+              </Link>
+            ) : (
+              <Link
+                href="/tolov"
+                className="btn-neon inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-mono text-xs font-extrabold"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                <span>Pro ($20) / Max ($100)</span>
+              </Link>
+            )}
+
+            <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-mono text-xs font-bold text-zinc-200">
+              <Lock className="h-3.5 w-3.5 text-[#c6f432]" />
+              <span>{isPaid ? "Barcha darslar ochiq" : "Tekin: 3 ta dars"}</span>
+            </span>
+          </div>
         </div>
 
         {!enrollment ? (
@@ -158,13 +205,49 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
                   </div>
 
                   <div className="glass-pill rounded-2xl px-4 py-2.5 text-center">
-                    <p className="text-[11px] text-zinc-400">Dars davomiyligi</p>
-                    <p className="font-mono text-sm font-black text-[#c6f432]">2 soat (120 daq)</p>
+                    <p className="text-[11px] text-zinc-400">AI ovozli kvota</p>
+                    <p className="font-mono text-sm font-black text-[#c6f432]">
+                      {userTier === "MAX"
+                        ? "Cheksiz (100% AI)"
+                        : `${status?.dailyVoiceQuestionsUsed ?? 0}/${status?.dailyVoiceQuestionsLimit ?? 3} bugun`}
+                    </p>
                   </div>
                 </div>
 
-                {/* DAILY LESSON SCHEDULE & LOCK BANNER */}
-                {isOpenLive ? (
+                {/* PRO / MAX UPGRADE GATE OR DAILY LESSON SCHEDULE */}
+                {requiresPro ? (
+                  <div className="glass-card-selected flex flex-col items-start justify-between gap-4 rounded-2xl p-6 sm:flex-row sm:items-center">
+                    <div className="space-y-1.5">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black uppercase text-[#c6f432]">
+                        <Crown className="h-4 w-4" />
+                        3 TA BEPUL DARS YAKUNLANDI · {enrollment.currentDayNumber}-DARS
+                      </span>
+                      <h3 className="text-lg font-black text-white sm:text-xl">
+                        Barcha darslarni ochish uchun Pro ($20) yoki Max ($100) ni yoqing
+                      </h3>
+                      <p className="text-xs leading-relaxed text-zinc-300">
+                        Pro ($20/oy) — barcha darslar va standart AI; Max ($100/oy) — barcha
+                        darslar va cheklovsiz 100% AI ustoz.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        href="/tolov?plan=PRO"
+                        className="glass-card inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-5 py-3 text-xs font-extrabold text-white hover:text-[#c6f432]"
+                      >
+                        <span>Pro ($20)</span>
+                      </Link>
+                      <Link
+                        href="/tolov?plan=MAX"
+                        className="btn-neon inline-flex shrink-0 items-center gap-2 rounded-2xl px-5 py-3 text-xs font-extrabold"
+                      >
+                        <span>Max ($100)</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    </div>
+                  </div>
+                ) : isOpenLive ? (
                   <div className="glass-card-selected flex flex-col items-start justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center">
                     <div className="space-y-1">
                       <span className="inline-flex items-center gap-2 font-mono text-xs font-black uppercase text-[#c6f432]">
@@ -242,22 +325,26 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
                   </div>
                 )}
 
-                {/* 7-ELEMENT PREPARATION CHECKLIST */}
+                {/* 7-ELEMENT PERSISTENT PREPARATION CHECKLIST */}
                 <div className="space-y-2.5 pt-2">
-                  <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#c6f432]">
-                    <Award className="h-4 w-4" />
-                    <span>Keyingi darsgacha amaliy tayyorgarlik vazifalari</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#c6f432]">
+                      <Award className="h-4 w-4" />
+                      <span>Keyingi darsgacha amaliy tayyorgarlik vazifalari</span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-zinc-400">
+                      {completedTasks.length}/7 bajarildi
+                    </span>
                   </div>
 
                   <div className="grid gap-2 sm:grid-cols-2">
                     {checklist.map((item, idx) => {
-                      const key = `${enrollment.id}-${idx}`;
-                      const done = Boolean(checkedTasks[key]);
+                      const done = completedTasks.includes(idx);
                       return (
                         <button
-                          key={key}
+                          key={`${enrollment.id}-${idx}`}
                           type="button"
-                          onClick={() => toggleTask(key)}
+                          onClick={() => toggleTask(idx)}
                           className={`flex items-start gap-2.5 rounded-2xl p-3.5 text-left text-xs leading-relaxed transition ${
                             done ? "glass-card-selected text-white" : "glass-card text-zinc-200"
                           }`}
