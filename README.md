@@ -1,165 +1,194 @@
-# Flux — OpenCode uchun to'liq texnik topshiriq (Full-stack)
+# Flux — Top 300 universitetlarga ovozli AI ustoz
 
-Sen tajribali full-stack muhandissan. Quyidagi topshiriq bo'yicha **3talab** nomli o'quv platformasini noldan oxirigacha yarat. Ishni bosqichma-bosqich bajar: har bir bosqich tugagach ishga tushirib tekshir, xatolarni o'zing tuzat, keyin keyingisiga o't. Hech narsani "keyin qilaman" deb qoldirma.
+Flux — o'quvchilarni dunyoning Top 300 universitetlariga kirishga tayyorlaydigan veb-platforma. O'quvchi maqsadli universitetini, sinfini va yo'nalishini tanlaydi. So'ng har kuni 2 soatlik, to'liq ekranli, **ovozli** darsda AI ustoz bilan o'zbek tilida ishlaydi.
 
----
-
-## 1. Loyiha maqsadi
-
-3talab — o'quvchilarni dunyoning nufuzli oliygohlariga **1 yil ichida** to'liq tayyorlaydigan platforma. U SAT, IELTS va universitetga kirish uchun kerak bo'lgan barcha bilimlarni o'quvchining **darajasiga moslab**, hatto **0 dan** o'rgatadi.
-
-Asosiy g'oya: o'quvchi darsda "sinfxonada o'tirgandek" his qilsin, AI ustoz bilan suhbat qiziqarli bo'lsin, vaqt qanday o'tganini sezmay bilim olsin.
-
-Til: interfeys va AI ustoz **o'zbek tilida** (o'quv materiallari esa kerak bo'lsa inglizcha). Keyinchalik rus/ingliz tilini qo'shish uchun i18n tayyor bo'lsin.
+Interfeys va AI ustoz to'liq o'zbek tilida. Dars ekranida yozuv yo'q, hammasi ovoz orqali olib boriladi.
 
 ---
 
-## 2. Texnologiyalar (stack)
+## Asosiy imkoniyatlar
 
-- **Frontend:** Next.js 14+ (App Router), TypeScript, Tailwind CSS, Framer Motion (animatsiyalar), shadcn/ui
-- **Backend:** Next.js Route Handlers (yoki alohida Node.js/Express — Next.js ichida qoldirish afzal)
-- **DB:** PostgreSQL + Prisma ORM
-- **Auth:** NextAuth (Auth.js) — email+parol va Google orqali kirish
-- **AI ustoz:** LLM API (Anthropic Claude yoki OpenAI) — API kalit `.env` da; streaming javob (SSE)
-- **Real-time/timer:** React state + serverda sessiya vaqtini saqlash
-- **Deploy:** Docker + docker-compose (app + postgres), `.env.example` bilan
-- **Test:** Vitest (unit) + Playwright (asosiy oqimlar uchun e2e)
+- **Top 300 universitetlar bazasi.** MIT'dan Tokyo Medical and Dental University'gacha. Har biri uchun davlat, qabul portali, til va imtihon talablari, grantlar hamda muddatlar.
+- **5 bosqichli onboarding:** universitet → sinf (5–11-sinf, litsey/bitiruvchi) → yo'nalish testi → birinchi AI dars → ariza.
+- **Yo'nalishni aniqlash testi.** Qiziqishlarga qarab 8 ta yo'nalishdan mosini tavsiya qiladi: IT va AI, muhandislik, biznes, tibbiyot, xalqaro huquq, aniq fanlar, arxitektura, psixologiya. 10–11-sinflar uchun alohida intensiv treklar bor.
+- **Fullscreen ovozli dars.** 7 modulli shaxsiy dars Gemini TTS orqali o'qiladi. O'quvchi **probelni bosib turib** savol beradi, AI ustoz ovozli javob qaytaradi. Bluetooth quloqchin va dinamikni almashtirish mumkin.
+- **Kunlik avto-jadval.** 1 kunda 1 ta, 2 soatlik dars. Dars vaqti sinfga qarab tizim tomonidan belgilanadi (Toshkent vaqti bilan):
+  - 5–7-sinf: 17:00–19:00
+  - 8–11-sinf: 18:00–20:00
+  - Litsey/bitiruvchi: 19:00–21:00
+- **Email eslatma.** Dars boshlanganda o'quvchiga "Dars boshlandi" xati yuboriladi.
+- **Shaxsiy kabinet:** progress, tayyorgarlik vazifalari, keyingi dars vaqtigacha teskari sanoq.
+- **Obuna va to'lov:** Click QR va Uzum Bank QR. To'lov raqami va chek skrinshoti avtomatik tekshiriladi. Payme va Click API ham ulanadi.
+- **Admin CRM (`/admin`):** to'lovlarni tasdiqlash/bekor qilish, o'quvchi arizalari (lead'lar), foydalanuvchilar tarifini va rolini boshqarish.
+- **Telegram xabarnoma:** yangi ariza va to'lovlar admin chatiga darhol yuboriladi.
 
----
+## Tariflar
 
-## 3. O'quv rejasi qoidalari
+| Tarif | Narx | Nima kiradi |
+|---|---|---|
+| **Free** | Bepul | 5 ta dars (1–5-kunlar), kuniga 3 ta ovozli AI savol |
+| **Pro** | $5/oy yoki $48/yil (64 000 / 614 400 so'm) | Barcha darslar, kuniga 15 ta ovozli AI savol |
+| **Max** | Faqat yillik: $960/yil (12 290 000 so'm) | Barcha darslar va cheksiz AI ustoz (kuniga 500 savol) |
 
-Ikki xil rejim bor, daraja testidan keyin avtomatik tanlanadi:
-
-| Rejim | Kimga | Jadval | Muddat |
-|---|---|---|---|
-| **Standart** | Asosiy bilimi bor o'quvchi | Haftasiga **4 kun × 4 soat** | 52 hafta |
-| **Noldan (Intensiv-boshlang'ich)** | Darajasi 0 | Haftasiga **7 kun × 45 daqiqa** | 52 hafta |
-
-- O'quvchi ro'yxatdan o'tgach, tizim unga haftalik jadval tuzib beradi (qaysi kunlar, qaysi soatlar — o'quvchi o'zi tanlaydi).
-- Har kun sessiya boshlanganda "Bugungi reja" ko'rinadi: dars, mashq, takrorlash.
-- **Streak (ketma-ket kunlar) tizimi** bo'lsin. Streak uzilib qolmasligi uchun haftasiga **1 ta "dam kuni himoyasi" (freeze)** beriladi — o'quvchi kasal bo'lsa yoki sharoit bo'lmasa jazolanmaydi.
-- Reja har hafta o'quvchining natijasiga qarab **avtomatik moslashadi** (zaif mavzular ko'proq, kuchlilari kamroq).
-- 52 haftalik yo'l xaritasi: 1–4 hafta poydevor, keyin SAT Math, SAT Reading & Writing, IELTS (Listening, Reading, Writing, Speaking), umumiy ingliz tili, esse yozish, universitetga hujjat topshirish (Common App, motivation letter, stipendiyalar), oxirgi 8 hafta — to'liq mock imtihonlar.
+Narxlar va limitlar bitta joyda turadi: [src/lib/billing/plans.ts](src/lib/billing/plans.ts).
 
 ---
 
-## 4. Ro'yxatdan o'tish va daraja aniqlash (Onboarding)
+## Sahifalar
 
-1. Ro'yxatdan o'tish: ism, jinsi (qiz / o'g'il), yoshi, email, parol.
-   - **Jins maydoni majburiy** (AI murojaati uchun), lekin "Ko'rsatmaslik" varianti ham bo'lsin — u holda neytral murojaat.
-2. **Shaxsiy savollar** (qisqa, qiziqarli, bittadan chiqadi): maqsadli universitet/mamlakat, yo'nalish, qiziqishlari, kuchli va zaif tomonlari, kuniga qancha vaqt ajrata olishi, qaysi vaqtda yaxshi o'qiydi, nimaga qiziqadi (sport, musiqa, texnologiya...). Bu javoblar AI ustozga **kontekst** sifatida beriladi va misollarni shaxsiylashtirish uchun ishlatiladi.
-3. **Daraja aniqlash testi (placement test):** 15–25 ta qisqa moslashuvchan (adaptive) savol — savol to'g'ri/noto'g'ri javobga qarab qiyinlashadi yoki yengillashadi. Bo'limlar: ingliz tili grammatikasi, lug'at, o'qish, matematika, mantiq.
-4. Natija: har bir fan bo'yicha daraja (0 – 5), umumiy rejim (Standart yoki Noldan), tavsiya etilgan yo'l xaritasi. Natija chiroyli vizual (radar diagramma) bilan ko'rsatiladi.
-5. Daraja testini 1 oydan keyin qayta topshirish mumkin.
+| Manzil | Vazifasi |
+|---|---|
+| `/` | Bosh sahifa: universitetlar, tariflar, demo ovoz |
+| `/register`, `/login` | Ro'yxatdan o'tish va kirish |
+| `/parolni-tiklash` | Parolni email orqali tiklash |
+| `/dars` | Onboarding va kunlik fullscreen AI dars |
+| `/kabinet` | Shaxsiy kabinet |
+| `/tolov` | Pro/Max obunasini sotib olish (QR + chek) |
+| `/admin` | Admin CRM (faqat `ADMIN_EMAILS` dagi foydalanuvchilar) |
+| `/oferta`, `/maxfiylik` | Ommaviy oferta va maxfiylik siyosati |
 
----
+## Texnologiyalar
 
-## 5. AI ustoz (eng muhim qism)
+- **Next.js 16** (App Router, Turbopack), **React 19**, **TypeScript**
+- **Tailwind CSS v4**, `lucide-react` ikonkalari
+- **PostgreSQL + Prisma 6**. Baza ulanmagan bo'lsa, ma'lumotlar `data/*.json` fayllariga yoziladi (faqat lokal ishlab chiqish uchun)
+- **Gemini API:** ovozli AI javoblar, TTS va to'lov chekini o'qish. **OpenAI** zaxira provayder sifatida ishlatiladi
+- **Nodemailer (SMTP)** yoki **Resend:** email yuborish
+- **Zod:** validatsiya; **Vitest:** testlar
+- Deploy: **Netlify** (`@netlify/plugin-nextjs`)
 
-AI ustoz — do'stona, hurmatli, sabrli va qiziqarli suhbatdosh.
+## Loyiha tuzilishi
 
-**Murojaat qoidalari:**
-- Qiz bolaga: **"Malikam"**, "Opajon", "Kamalagim" kabi
-- O'g'il bolaga: **"Shag'zodam"**, "Botirim", "Yo'lboshchi" kabi
-- Tahalluslar **almashib turadi**, har gapda takrorlanmaydi va hech qachon majburlanmaydi. O'quvchi "ismim bilan chaqir" desa, darhol shunday qiladi (sozlamalarda ham o'zgartirish mumkin).
-- Doim **"Siz"** emas, iliq lekin hurmatli ohang ("sen" yoki "siz" — sozlamada tanlanadi).
-
-**Pedagogik uslub:**
-- Mavzuni qisqa tushuntiradi → misol → o'quvchiga savol beradi → javobga qarab davom etadi (Sokratik usul).
-- Murakkab narsani o'quvchining qiziqishlari orqali tushuntiradi (masalan, futbolni yaxshi ko'radigan bolaga matematikani futbol misollari bilan).
-- Xato qilsa kamsitmaydi, rag'batlantiradi, qayerda xato borligini tushuntiradi.
-- Hikoya, topishmoq, mini-o'yin, "kunning savoli" kabi elementlar qo'shadi.
-- Har sessiya oxirida qisqa xulosa va ertangi reja beradi.
-- Darajaga mos: 0-daraja uchun juda oddiy so'z va ko'p takrorlash; yuqori daraja uchun murakkab masalalar.
-
-**Texnik:**
-- System prompt o'quvchi profili (ism, jins, daraja, qiziqishlar, maqsad, bugungi mavzu) bilan dinamik yig'iladi.
-- Suhbat tarixi DB da saqlanadi; uzun suhbatda eski qismlar qisqartirilib (summarization) kontekstga beriladi.
-- Streaming javob, yozish animatsiyasi.
-- AI mavzudan chiqib ketmasligi, zararli/nomaqbul mavzularda muloyim yo'naltirishi kerak. Bolalar (18 yoshgacha) uchun kontent xavfsiz bo'lsin.
-
----
-
-## 6. Dizayn va foydalanuvchi tajribasi ("sinfxonada o'tirgandek")
-
-- Asosiy ekran **virtual sinfxona** uslubida: doska (dars mazmuni), ustoz avatari/ovozli animatsiya, o'quvchi partasi (daftar, mashq maydoni), devorda jadval va yutuqlar.
-- Iliq, qiziqarli ranglar, yumshoq animatsiyalar, kuzni charchatmaydigan **dark/light** rejim.
-- **Gamifikatsiya:** XP, darajalar (level), nishonlar (badge), streak, haftalik reyting (ixtiyoriy), kunlik vazifalar, mini-o'yinlar.
-- Progress: kunlik/haftalik/yillik grafiklar, fan bo'yicha o'zlashtirish foizi.
-- To'liq **responsive** (telefon, planshet, kompyuter), PWA qo'llab-quvvatlash.
-- Yuklanish tez, animatsiyalar 60 FPS, accessibility (klaviatura, kontrast).
-- **Fokus rejimi (Immersion mode):** sessiya boshlanganda ortiqcha elementlar yashiriladi, faqat dars va ustoz qoladi, yumshoq fon musiqasi (o'chirish mumkin), ekranning tepasida kichik, bezovta qilmaydigan timer. Maqsad — o'quvchi dars ichiga "cho'mib ketishi", vaqt o'tganini qiziqarli jarayonda sezmasligi.
-
----
-
-## 7. Sessiya vaqti va chiqish qoidasi (MUHIM)
-
-Fokus rejimida o'quvchi diqqatni yo'qotmasligi uchun sessiya davomida chalg'ituvchi elementlar kamaytiriladi va ekranda **"Sessiya tugashiga X daqiqa"** timeri turadi.
-
-**Lekin quyidagilar QAT'IY SHART:**
-- Chiqish tugmasi ("Sessiyani tugatish") **har doim ko'rinadigan va ishlaydigan** bo'lsin. O'quvchini sessiyadan chiqishdan **hech qachon bloklama** — bu xavfsizlik, sog'liq va foydalanuvchi huquqi masalasi (kasallik, favqulodda holat, ota-ona chaqirishi, ehtiyoj va h.k.).
-- Chiqishda yumshoq so'rov: "Bugungi maqsadga yana 20 daqiqa qoldi, davom ettiramizmi?" — **ikkita tugma**: "Davom etaman" / "Hozircha chiqaman". Tanlov doim o'quvchiniki.
-- **Soglom tanaffus:** har 50 daqiqada (4 soatlik sessiyada) 5–10 daqiqalik tanaffus taklif qilinadi (ko'z mashqlari, suv ichish, cho'zilish). Standart rejimdagi 4 soatlik sessiya 4 × (50 + 10) bloklarga bo'linadi. 45 daqiqalik rejimda tanaffus ixtiyoriy.
-- Tungi vaqt (23:00 dan keyin) yoki 18 yoshgacha o'quvchilar uchun uzoq sessiyalarda uyquga eslatma beriladi.
-- **Hech qanday "dark pattern" bo'lmasin:** aldamchi tugmalar, chiqishni qiyinlashtirish, aybdor his qildiradigan matnlar, "ketsangiz yutuqlaringiz yo'qoladi" kabi bosim ishlatilmasin.
-- Streak uzilsa — AI ustoz mehribon qoladi: "Hechqisi yo'q, bugundan qaytadan boshlaymiz!"
+```
+src/
+  app/                 Sahifalar va API route'lar
+    api/auth/          register, login, logout, me, forgot/reset-password
+    api/applications/  Ariza, dars progressi, kunni yakunlash
+    api/ai/voice-turn/ Ovozli savol → AI javob
+    api/tts/           Matn → ovoz (Gemini TTS, kesh bilan)
+    api/payments/      checkout (QR + chek), payme, click webhook'lari
+    api/admin/         Admin CRM amallari
+    api/cron/          Dars boshlanishi email eslatmalari
+  components/          UI: onboarding qadamlari, dars, kabinet, to'lov, admin
+  lib/
+    auth/              Sessiya (HMAC-imzolangan cookie), parol hash (scrypt)
+    applications/      Ariza saqlash, kunlik jadval, tarif cheklovlari
+    billing/           Tariflar, buyurtmalar, chekni tekshirish
+    data/              Top 300 universitet, metodologiya, yo'nalishlar
+    voice/             Brauzer audio dvigateli, o'zbekcha nutq normalizatsiyasi
+    email/, notifications/  Email va Telegram xabarnomalari
+prisma/schema.prisma   User, AdmissionApplication, PaymentOrder, PasswordResetToken
+tests/                 Vitest testlari
+```
 
 ---
 
-## 8. Ma'lumotlar bazasi (Prisma sxemasi — asosiy modellar)
+## Ishga tushirish (lokal)
 
-`User`, `Profile` (jins, yosh, maqsad, qiziqishlar, nickname preference), `PlacementTest`, `PlacementAnswer`, `StudyPlan`, `StudyWeek`, `StudySession` (boshlanish/tugash, davomiyligi, tanaffuslar), `Subject`, `Topic`, `Lesson`, `Exercise`, `ExerciseAttempt`, `Mastery` (foydalanuvchi × mavzu), `ChatThread`, `ChatMessage`, `Badge`, `UserBadge`, `StreakLog`, `MockExam`, `MockExamResult`.
+Talablar: **Node.js 22**. PostgreSQL ixtiyoriy: usiz ham ishlaydi, ma'lumotlar `data/` papkasiga yoziladi.
 
-Barcha jadvallarda `createdAt/updatedAt`, kerakli indekslar, cascade qoidalari.
+```bash
+npm install                 # prisma generate avtomatik ishlaydi
+cp .env.example .env        # keyin .env ni to'ldiring
+npm run db:push             # PostgreSQL ishlatsangiz: jadvallarni yaratish
+npm run dev                 # http://localhost:3000
+```
+
+Foydali buyruqlar:
+
+| Buyruq | Vazifasi |
+|---|---|
+| `npm run dev` | Ishlab chiqish serveri (port 3000) |
+| `npm run build` / `npm start` | Production build va ishga tushirish |
+| `npm test` | Vitest testlari |
+| `npm run typecheck` | TypeScript tekshiruvi |
+| `npm run db:push` / `db:migrate` / `db:studio` | Prisma bilan ishlash |
+
+## Muhit o'zgaruvchilari (`.env`)
+
+**Majburiy (production):**
+
+| O'zgaruvchi | Izoh |
+|---|---|
+| `DATABASE_URL` | PostgreSQL ulanishi (`postgresql://...`). Serverless'da JSON zaxira saqlanmaydi, shuning uchun production'da baza shart |
+| `AUTH_SECRET` | Sessiya cookie'larini imzolash uchun uzun tasodifiy satr. **Production'da bo'lmasa, login ishlamaydi** |
+| `NEXT_PUBLIC_APP_URL` | Saytning to'liq manzili (email havolalari va to'lov qaytish manzili uchun) |
+| `ADMIN_EMAILS` | `/admin` ga kira oladigan email'lar, vergul bilan |
+| `GEMINI_API_KEY` | Ovozli AI, TTS va chek tekshiruvi |
+
+**Ixtiyoriy:**
+
+| O'zgaruvchi | Izoh |
+|---|---|
+| `OPENAI_API_KEY` | Gemini ishlamaganda zaxira (AI javob, Whisper, chek o'qish) |
+| `GEMINI_LIVE_VOICE` | TTS ovozi: `Puck` (standart), `Aoede`, `Charon`, `Kore`, `Fenrir` |
+| `CRON_SECRET` | `/api/cron/lesson-notifications` uchun maxfiy kalit (production'da bu endpoint uchun majburiy) |
+| `SUPPORT_EMAIL` | Admin to'lov xabarlari va javob manzili |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | SMTP orqali email |
+| `RESEND_API_KEY`, `RESEND_FROM` | SMTP o'rniga Resend |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID` | Admin Telegram xabarnomalari |
+| `PAYME_MERCHANT_ID`, `PAYME_SECRET_KEY`, `PAYME_TEST_MODE`, `PAYME_TEST_SECRET_KEY` | Payme Merchant API |
+| `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY`, `CLICK_MERCHANT_USER_ID` | Click Shop API |
+| `PAYMENT_SANDBOX_MODE` | `true` bo'lsa, test to'lovi darhol obunani yoqadi. **Production'da yoqmang** |
+
+Email sozlanmagan bo'lsa, xatlar yuborilmaydi va `data/outbox-emails.json` ga yoziladi. Lokal ishlab chiqishda parolni tiklash havolasi API javobida qaytariladi.
 
 ---
 
-## 9. API endpointlar (asosiylari)
+## To'lov oqimi
 
-- `POST /api/auth/register`, NextAuth login
-- `GET/PUT /api/profile`
-- `POST /api/placement/start`, `POST /api/placement/answer`, `GET /api/placement/result`
-- `GET /api/plan/today`, `GET /api/plan/week`, `POST /api/plan/regenerate`
-- `POST /api/session/start`, `POST /api/session/heartbeat`, `POST /api/session/end`
-- `POST /api/tutor/chat` (streaming)
-- `GET /api/lessons/:id`, `POST /api/exercises/:id/attempt`
-- `GET /api/progress`, `GET /api/badges`
-- `POST /api/mock-exams/start`, `POST /api/mock-exams/submit`
+1. Foydalanuvchi `/tolov` da tarifni tanlaydi va Click yoki Uzum Bank QR orqali to'laydi.
+2. Chekdagi tranzaksiya raqamini kiritadi va chek skrinshotini yuklaydi.
+3. Server chekni AI orqali tekshiradi: chek ekanini, "muvaffaqiyatli" holatini, summani (±5%) va kiritilgan raqam chekdagi raqamga mosligini.
+4. Qayta ishlatishdan himoya: to'lov raqami, rasm SHA-256 hash'i va tranzaksiya ID'si saqlanadi. Bir xil chek ikkinchi marta qabul qilinmaydi.
+5. Natija:
+   - Tekshiruv o'tsa — obuna darhol yoqiladi.
+   - AI mavjud bo'lmasa — buyurtma `PENDING_APPROVAL` holatiga tushadi va admin `/admin` da qo'lda tasdiqlaydi.
+   - Tekshiruv o'tmasa — rad etiladi.
 
-Barcha endpointlarda: Zod validatsiya, auth tekshiruvi, rate limiting, xatolarni to'g'ri qaytarish.
+Payme va Click API sozlangan bo'lsa, ularning webhook manzillari:
 
----
+- Payme: `POST /api/payments/payme` (JSON-RPC, Basic auth)
+- Click: `POST /api/payments/click/prepare` va `POST /api/payments/click/complete` (imzo tekshiruvi bilan)
 
-## 10. O'quv kontenti
+## Dars eslatmalari (cron)
 
-- Boshlang'ich kontentni **seed skriptlari** orqali yarat: kamida SAT Math, SAT Reading & Writing, IELTS 4 ta bo'lim, ingliz tili asoslari uchun mavzular ro'yxati va har mavzuga 5–10 ta namunaviy mashq.
-- Qo'shimcha kontent oson qo'shilishi uchun **admin panel** (mavzu, dars, mashq qo'shish/tahrirlash).
-- Qolgan kontentni AI generatsiya qilishi mumkin (mashq va misollar), lekin rasmiy test savollari mualliflik huquqiga rioya qilgan holda original bo'lsin.
+Server ishlayotgan paytda dars boshlanishi har 30 soniyada tekshiriladi ([src/instrumentation.ts](src/instrumentation.ts)). Serverless muhitda (Netlify) bu ishonchli emas, shuning uchun tashqi cron xizmatidan har 5 daqiqada quyidagi so'rovni yuboring:
 
----
+```
+GET /api/cron/lesson-notifications
+Authorization: Bearer <CRON_SECRET>
+```
 
-## 11. Xavfsizlik va maxfiylik
+## Deploy (Netlify)
 
-- Parollar bcrypt/argon2 bilan; JWT/cookie xavfsiz sozlamalar; CSRF va XSS himoyasi.
-- API kalitlar faqat serverda.
-- Shaxsiy ma'lumotlar (ayniqsa voyaga yetmaganlar) minimal yig'iladi; "Hisobni va ma'lumotlarni o'chirish" funksiyasi bo'lsin.
-- Maxfiylik siyosati va foydalanish shartlari sahifalari.
+1. Repozitoriyni Netlify'ga ulang. `netlify.toml` allaqachon sozlangan: Node 22, `npm run build`, Next.js plugin.
+2. Site settings → Environment variables bo'limiga yuqoridagi majburiy o'zgaruvchilarni qo'shing: `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL`, `ADMIN_EMAILS`, `GEMINI_API_KEY`.
+3. Birinchi deploy'dan oldin bazada jadvallarni yarating: lokal kompyuterdan production `DATABASE_URL` bilan `npm run db:push`.
+4. `ADMIN_EMAILS` dagi email bilan saytda ro'yxatdan o'ting. Shundan keyin `/admin` ochiladi.
 
----
+## Testlar
 
-## 12. Ish tartibi (bosqichlar)
+```bash
+npm test
+```
 
-1. Loyiha skeleti, Docker, DB, Prisma sxema, auth.
-2. Onboarding + shaxsiy savollar + placement test.
-3. Dizayn tizimi va virtual sinfxona UI.
-4. AI ustoz (streaming, system prompt, murojaat qoidalari, xotira).
-5. O'quv rejasi generatori va kunlik sessiya oqimi, fokus rejimi, tanaffuslar.
-6. Gamifikatsiya (XP, badge, streak), progress sahifalari.
-7. Kontent seed + admin panel.
-8. Mock imtihonlar.
-9. Testlar, xatolarni tuzatish, performance, README va deploy yo'riqnomasi.
+Testlar quyidagilarni qamraydi:
 
-Har bosqich oxirida: `npm run build` va testlar xatosiz o'tishi shart. Oxirida `README.md` da ishga tushirish qadamlari, `.env.example` va foydalanuvchi qo'llanmasi bo'lsin.
+- universitetlar bazasi va yo'nalish testi;
+- o'zbekcha nutq normalizatsiyasi va WAV tozalash;
+- sessiya imzosi va parol hash'i;
+- kunlik jadval (Toshkent vaqti) va tarif cheklovlari;
+- chek tekshiruvi va qayta ishlatishdan himoya;
+- Payme va Click to'lov jarayoni (imzo, yaratish, tasdiqlash, bekor qilish);
+- API xavfsizligi: rate limit, avtorizatsiyasiz AI/TTS/cron so'rovlarini bloklash.
 
-**Muhim:** Topshiriqdagi 7-bo'lim (chiqish erkinligi va tanaffuslar) o'zgartirilmasin. Boshqa hamma narsa bo'yicha savol bo'lsa, eng yaxshi amaliyotni tanlab, tanlovingni README ga yoz.
+## Xavfsizlik bo'yicha eslatmalar
+
+- Ro'yxatdan o'tishda email tasdiqlanmaydi. Shuning uchun `ADMIN_EMAILS` dagi manzil bilan darhol o'zingiz ro'yxatdan o'ting, aks holda uni boshqa odam band qilib olishi mumkin.
+- So'rovlar limiti (rate limit) server xotirasida saqlanadi. Serverless'da har bir instansiya o'z hisobini yuritadi.
+- Chekni AI orqali tekshirish ehtimoliy jarayon. Katta summalar uchun admin panelda cheklarni vaqti-vaqti bilan qo'lda ko'rib turing.
+
+## Aloqa
+
+Flux_companiy@protonmail.com
