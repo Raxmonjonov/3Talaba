@@ -6,6 +6,7 @@ import { isPostgresConfigured } from "@/lib/env";
 import { activateUserProSubscription, setUserPlanAndRoleByAdmin } from "@/lib/auth/session";
 import {
   getOrderAmountUzs,
+  normalizeBillingCycle,
   type BillingCycle,
   type PaidPlanTier,
   type PaymentProvider,
@@ -177,7 +178,8 @@ export async function createPaymentOrder(params: {
 }): Promise<PaymentOrderRecord> {
   const id = generateOrderId();
   const targetPlan: PaidPlanTier = params.plan === "MAX" ? "MAX" : "PRO";
-  const amountUzs = getOrderAmountUzs(params.billingCycle, targetPlan);
+  const billingCycle = normalizeBillingCycle(targetPlan, params.billingCycle);
+  const amountUzs = getOrderAmountUzs(billingCycle, targetPlan);
   const status: OrderStatus = params.status ?? "PENDING";
   const now = new Date();
 
@@ -191,7 +193,7 @@ export async function createPaymentOrder(params: {
           "createdAt", "updatedAt"
         ) VALUES (
           ${id}, ${params.userId}, ${params.userEmail}, ${params.userName},
-          ${targetPlan}, ${params.billingCycle}, ${amountUzs}, ${params.provider},
+          ${targetPlan}, ${billingCycle}, ${amountUzs}, ${params.provider},
           ${status}, ${params.customerPhone ?? null}, ${params.paymentNumber ?? null}, ${params.receiptNote ?? null},
           CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
@@ -239,7 +241,7 @@ export async function createPaymentOrder(params: {
     userEmail: params.userEmail,
     userName: params.userName,
     plan: targetPlan,
-    billingCycle: params.billingCycle,
+    billingCycle,
     amountUzs,
     provider: params.provider,
     status,
@@ -557,15 +559,19 @@ export async function listUserPaymentOrders(
 export async function hasUsedReceiptMarker(marker: string): Promise<boolean> {
   const clean = marker.trim();
   if (!clean) return false;
-  const pattern = `%${clean}%`;
+  // Markerlar providerTxId ichida "|" bilan ajratilib saqlanadi (masalan "PAYNUM:123|SHA:abc").
+  // Faqat to'liq segment mosligini tekshiramiz: "PAYNUM:123" endi "PAYNUM:1234" ga mos kelmaydi.
+  // PENDING_APPROVAL buyurtmalar ham hisobga olinadi — aks holda bitta chekni admin tasdiqlashini
+  // kutayotgan paytda qayta yuborish mumkin bo'lardi.
+  const pattern = `%|${clean}|%`;
 
   if (isPostgresConfigured()) {
     try {
       await ensureBillingTables();
       const rows = await db.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "PaymentOrder"
-        WHERE "status" = 'PAID'
-          AND "providerTxId" LIKE ${pattern}
+        WHERE "status" IN ('PAID', 'PENDING_APPROVAL')
+          AND ('|' || "providerTxId" || '|') LIKE ${pattern}
         LIMIT 1
       `;
       if (rows.length > 0) return true;
@@ -576,6 +582,8 @@ export async function hasUsedReceiptMarker(marker: string): Promise<boolean> {
 
   const orders = await readFallbackOrders();
   return orders.some(
-    (o) => o.status === "PAID" && Boolean(o.providerTxId?.includes(clean)),
+    (o) =>
+      (o.status === "PAID" || o.status === "PENDING_APPROVAL") &&
+      Boolean(o.providerTxId?.split("|").includes(clean)),
   );
 }

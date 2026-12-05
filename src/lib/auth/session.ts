@@ -99,12 +99,15 @@ export async function ensureAuthExtraTables(): Promise<void> {
 function getSecret(): string {
   const configured =
     process.env.AUTH_SECRET?.trim() || process.env.NEXTAUTH_SECRET?.trim() || "";
-  if (configured && configured !== "replace-with-a-secure-random-string") {
+  const isPlaceholder = !configured || configured.startsWith("replace-with");
+  if (!isPlaceholder) {
     return configured;
   }
   if (isProduction()) {
-    console.error(
-      "[SECURITY] AUTH_SECRET production muhitida sozlanmagan! .env ga kuchli tasodifiy AUTH_SECRET qo'shing.",
+    // Kodda ochiq turgan zaxira kalit bilan har kim istalgan foydalanuvchi (jumladan admin)
+    // sessiyasini soxtalashtira oladi — shuning uchun productionda ishlashdan bosh tortamiz.
+    throw new Error(
+      "[SECURITY] AUTH_SECRET production muhitida sozlanmagan. Kuchli tasodifiy AUTH_SECRET qo'shing.",
     );
   }
   return "flux-v2-dev-only-secret-do-not-use-in-prod-2026";

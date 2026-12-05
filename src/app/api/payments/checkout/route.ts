@@ -6,9 +6,11 @@ import {
   getPaymentOrderById,
   listUserPaymentOrders,
   markOrderPaidAndActivatePro,
+  updatePaymentOrderFields,
 } from "@/lib/billing/orders";
 import {
   getOrderPricing,
+  normalizeBillingCycle,
   PLAN_PRICING,
   QR_PAYMENT_METHODS,
 } from "@/lib/billing/plans";
@@ -107,12 +109,14 @@ export async function POST(req: Request) {
 
   const {
     plan,
-    billingCycle,
+    billingCycle: requestedCycle,
     provider,
     paymentNumber,
     customerPhone,
     receiptImageDataUrl,
   } = parsed.data;
+  // MAX faqat yillik sotiladi: oylik so'rov kelsa ham 365 kunlik obuna sifatida rasmiylashtiriladi
+  const billingCycle = normalizeBillingCycle(plan, requestedCycle);
   const appUrl = getAppUrl();
 
   // 1. QR + Payment Number + Receipt Instant Verification Flow (CLICK QR & UZUM BANK QR)
@@ -203,10 +207,18 @@ export async function POST(req: Request) {
       receiptNote: `${plan} · #${paymentNumber} ||IMG:${receiptImageDataUrl}`,
     });
 
+    // Chek markerlarini (to'lov raqami + rasm hash) saqlaymiz, aks holda xuddi shu chekni
+    // admin tasdiqlashidan oldin yoki keyin qayta yuborib, ikkinchi obunani olish mumkin edi.
+    const markedOrder = verification.providerTxMarker
+      ? await updatePaymentOrderFields(pendingOrder.id, {
+          providerTxId: verification.providerTxMarker,
+        })
+      : null;
+
     return NextResponse.json({
       ok: true,
       mode: "pending_approval",
-      order: pendingOrder,
+      order: markedOrder ?? pendingOrder,
       notice: verification.publicMessage,
     });
   }

@@ -28,9 +28,11 @@ import {
   computeAutoSlotHour,
   computeNextDayWindow,
   evaluateEnrollmentStatus,
+  formatUzbekLessonWindow,
   LESSON_DURATION_MS,
   type StoredApplicationRecord,
 } from "@/lib/applications/store";
+import { getOrderAmountUzs, normalizeBillingCycle, PLAN_PRICING } from "@/lib/billing/plans";
 
 describe("Top 300 universities dataset", () => {
   it("contains all 300 ranked universities from #1 MIT to #300 TMDU", () => {
@@ -250,14 +252,22 @@ describe("Auth session, Uzbek speech & Fullscreen zero-text check", () => {
     expect(openStatus.isLessonOpenNow).toBe(true);
     expect(openStatus.remainingLessonSeconds).toBe(105 * 60);
 
-    // Free user gets Days 1..3 open, and starting Day 4 is gated to PRO/MAX
+    // Free user gets Days 1..5 open, and starting Day 6 is gated to PRO/MAX
     const freeDay2Status = evaluateEnrollmentStatus(waitingRecord, insideWindow, "FREE");
     expect(freeDay2Status.requiresProUpgrade).toBe(false);
     expect(freeDay2Status.isLessonOpenNow).toBe(true);
 
+    const freeDay5Status = evaluateEnrollmentStatus(
+      { ...waitingRecord, currentDayNumber: 5 },
+      insideWindow,
+      "FREE",
+    );
+    expect(freeDay5Status.requiresProUpgrade).toBe(false);
+    expect(freeDay5Status.isLessonOpenNow).toBe(true);
+
     const day4Record: StoredApplicationRecord = {
       ...waitingRecord,
-      currentDayNumber: 4,
+      currentDayNumber: 6,
     };
     const freeDay4Status = evaluateEnrollmentStatus(day4Record, insideWindow, "FREE");
     expect(freeDay4Status.requiresProUpgrade).toBe(true);
@@ -266,6 +276,26 @@ describe("Auth session, Uzbek speech & Fullscreen zero-text check", () => {
     const maxDay4Status = evaluateEnrollmentStatus(day4Record, insideWindow, "MAX");
     expect(maxDay4Status.requiresProUpgrade).toBe(false);
     expect(maxDay4Status.isLessonOpenNow).toBe(true);
+  });
+
+  it("schedules lesson windows in Tashkent time regardless of server timezone", () => {
+    // 2026-11-25 22:30 Toshkent (17:30 UTC) -> ertangi dars 26-noyabr 18:00 Toshkent = 13:00 UTC
+    const { start, end } = computeNextDayWindow(new Date("2026-11-25T17:30:00.000Z"), 18);
+    expect(start.toISOString()).toBe("2026-11-26T13:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-11-26T15:00:00.000Z");
+    expect(formatUzbekLessonWindow(start.toISOString(), end.toISOString())).toBe(
+      "26-noyabr, soat 18:00 – 20:00",
+    );
+
+    // 2026-11-25 20:00 UTC = 26-noyabr 01:00 Toshkent -> keyingi kun 27-noyabr
+    const lateNight = computeNextDayWindow(new Date("2026-11-25T20:00:00.000Z"), 18);
+    expect(lateNight.start.toISOString()).toBe("2026-11-27T13:00:00.000Z");
+  });
+
+  it("always bills MAX as a yearly plan", () => {
+    expect(normalizeBillingCycle("MAX", "monthly")).toBe("yearly");
+    expect(normalizeBillingCycle("PRO", "monthly")).toBe("monthly");
+    expect(getOrderAmountUzs("monthly", "MAX")).toBe(PLAN_PRICING.MAX.yearly!.uzs);
   });
 
   it("keeps FullscreenAiLesson strictly text-free in JSX markup", () => {

@@ -113,13 +113,21 @@ export function computeAutoSlotHour(gradeId: string): number {
  * Bugungi dars tugagandan keyin ERTANGI (yoki keyingi kunning) avto-belgilangan
  * 2 soatlik dars oynasini hisoblaydi (1 kunda faqat 1 marta!).
  */
+// Dars soatlari Toshkent vaqtida (UTC+5, yozgi vaqt yo'q). Server odatda UTC da ishlaydi
+// (Netlify), shuning uchun setHours/getHours kabi mahalliy-vaqt funksiyalaridan foydalanmaymiz.
+const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+/** `base` ning Toshkent sanasiga `dayOffset` kun qo'shib, o'sha kunning `hour`:00 (Toshkent) vaqti */
+export function tashkentSlotStart(base: Date, dayOffset: number, hour: number): Date {
+  const [y, m, d] = getTashkentDateKey(base).split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + dayOffset, hour) - TASHKENT_OFFSET_MS);
+}
+
 export function computeNextDayWindow(
   fromDate: Date,
   slotHour: number,
 ): { start: Date; end: Date } {
-  const nextStart = new Date(fromDate);
-  nextStart.setDate(nextStart.getDate() + 1);
-  nextStart.setHours(slotHour, 0, 0, 0);
+  const nextStart = tashkentSlotStart(fromDate, 1, slotHour);
   const nextEnd = new Date(nextStart.getTime() + LESSON_DURATION_MS);
   return { start: nextStart, end: nextEnd };
 }
@@ -139,10 +147,9 @@ export function rollForwardExpiredWindowIfNeeded(
 
   const completedToday =
     record.lastCompletedAt &&
-    new Date(record.lastCompletedAt).toDateString() === now.toDateString();
+    getTashkentDateKey(new Date(record.lastCompletedAt)) === getTashkentDateKey(now);
 
-  const candidateStart = new Date(now);
-  candidateStart.setHours(record.dailySlotHour, 0, 0, 0);
+  const candidateStart = tashkentSlotStart(now, 0, record.dailySlotHour);
   let candidateEnd = new Date(candidateStart.getTime() + LESSON_DURATION_MS);
 
   if (completedToday || now.getTime() >= candidateEnd.getTime()) {
@@ -163,8 +170,9 @@ export function rollForwardExpiredWindowIfNeeded(
 }
 
 export function formatUzbekLessonWindow(startIso: string, endIso: string): string {
-  const start = new Date(startIso);
-  const end = new Date(endIso);
+  // Toshkent vaqtiga siljitib, UTC getter'lari bilan o'qiymiz (server vaqt zonasidan mustaqil)
+  const start = new Date(new Date(startIso).getTime() + TASHKENT_OFFSET_MS);
+  const end = new Date(new Date(endIso).getTime() + TASHKENT_OFFSET_MS);
   const pad = (n: number) => String(n).padStart(2, "0");
   const months = [
     "yanvar",
@@ -180,8 +188,8 @@ export function formatUzbekLessonWindow(startIso: string, endIso: string): strin
     "noyabr",
     "dekabr",
   ];
-  const datePart = `${start.getDate()}-${months[start.getMonth()] ?? ""}`;
-  const timePart = `${pad(start.getHours())}:${pad(start.getMinutes())} – ${pad(end.getHours())}:${pad(end.getMinutes())}`;
+  const datePart = `${start.getUTCDate()}-${months[start.getUTCMonth()] ?? ""}`;
+  const timePart = `${pad(start.getUTCHours())}:${pad(start.getUTCMinutes())} – ${pad(end.getUTCHours())}:${pad(end.getUTCMinutes())}`;
   return `${datePart}, soat ${timePart}`;
 }
 
@@ -223,7 +231,7 @@ export function evaluateEnrollmentStatus(
     dailyVoiceQuestionsUsed,
     dailyVoiceQuestionsLimit,
     statusMessage: requiresProUpgrade
-      ? "Bepul tarifdagi 3 ta dars yakunlandi — barcha darslarni ochish uchun Pro ($20) yoki Max ($100) tarifini faollashtiring"
+      ? "Bepul tarifdagi 5 ta dars yakunlandi — barcha darslarni ochish uchun Pro ($5/oy) yoki Max ($960/yil) tarifini faollashtiring"
       : isLessonOpenNow
         ? "Dars boshlandi — 2 soatlik jonli AI dars ochiq"
         : "Keyingi darsga tayyorgarlik qiling",
@@ -453,6 +461,15 @@ export async function enrollOrUpdateSingleTrack(params: {
   const slotHour = existing?.dailySlotHour ?? computeAutoSlotHour(params.gradeId);
 
   if (existing) {
+    // 1 kunda faqat 1 dars: oxirgi yakunlashdan 12 soat o'tmagan bo'lsa, takroriy
+    // "darsni yakunlash" so'rovi kun raqamini qayta oshirmaydi.
+    const lastDoneMs = existing.lastCompletedAt
+      ? new Date(existing.lastCompletedAt).getTime()
+      : 0;
+    const canFinish =
+      Boolean(params.finishTodayLesson) && now.getTime() - lastDoneMs >= 12 * 60 * 60 * 1000;
+    params = { ...params, finishTodayLesson: canFinish };
+
     const nextSchedule = params.finishTodayLesson
       ? computeNextDayWindow(now, slotHour)
       : {

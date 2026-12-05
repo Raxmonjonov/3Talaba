@@ -19,7 +19,9 @@ export default async function TolovPage({ searchParams }: TolovPageProps) {
   const params = await searchParams;
   const initialPlan: PaidPlanTier =
     params.plan?.toUpperCase() === "MAX" ? "MAX" : "PRO";
-  const initialCycle: BillingCycle = params.cycle === "yearly" ? "yearly" : "monthly";
+  // MAX faqat yillik tarifda mavjud
+  const initialCycle: BillingCycle =
+    initialPlan === "MAX" || params.cycle === "yearly" ? "yearly" : "monthly";
 
   const user = await getCurrentUser();
   if (!user) {

@@ -13,38 +13,29 @@ export type PaidPlanTier = "PRO" | "MAX";
 // Exchange benchmark for UZS QR transfers (1 USD = 12,800 UZS)
 export const USD_TO_UZS_RATE = 12_800;
 
-// PRO ($20/month, $192/year -20%)
-export const PRO_MONTHLY_USD = 20;
-export const PRO_YEARLY_USD = 192; // $16/mo
-export const MONTHLY_PRO_PRICE_UZS = PRO_MONTHLY_USD * USD_TO_UZS_RATE; // 256,000 so'm
-export const YEARLY_PRO_PRICE_UZS = PRO_YEARLY_USD * USD_TO_UZS_RATE; // 2,457,600 -> rounded below
-
 // MAX ($100/month, $960/year -20%)
 export const MAX_MONTHLY_USD = 100;
 export const MAX_YEARLY_USD = 960; // $80/mo
 
+// PRO oylik va yillikda mavjud; MAX faqat yillikda (oylik olib tashlandi)
 export const PLAN_PRICING: Record<
   PaidPlanTier,
-  Record<BillingCycle, { usd: number; uzs: number; perMonthUsd: number }>
+  Partial<Record<BillingCycle, { usd: number; uzs: number; perMonthUsd: number }>>
 > = {
   PRO: {
     monthly: {
-      usd: 20,
-      uzs: 256_000,
-      perMonthUsd: 20,
+      usd: 5,
+      uzs: 64_000,
+      perMonthUsd: 5,
     },
     yearly: {
-      usd: 192,
-      uzs: 2_450_000,
-      perMonthUsd: 16,
+      usd: 48,
+      uzs: 614_400,
+      perMonthUsd: 4,
     },
   },
   MAX: {
-    monthly: {
-      usd: 100,
-      uzs: 1_280_000,
-      perMonthUsd: 100,
-    },
+    // Faqat yillik oylik tarif olib tashlandi
     yearly: {
       usd: 960,
       uzs: 12_290_000,
@@ -53,11 +44,17 @@ export const PLAN_PRICING: Record<
   },
 };
 
+// PRO ($5/month, $48/year -20%)
+export const PRO_MONTHLY_USD = 5;
+export const PRO_YEARLY_USD = 48; // $4/mo
+export const MONTHLY_PRO_PRICE_UZS = PRO_MONTHLY_USD * USD_TO_UZS_RATE; // 64,000 so'm
+export const YEARLY_PRO_PRICE_UZS = PRO_YEARLY_USD * USD_TO_UZS_RATE; // 614,400 -> rounded below
+
 // Lesson & AI Voice Quotas:
-// - FREE: strictly 3 lessons (Days 1..3), minimal AI trial (3 questions/day)
-// - PRO ($20): ALL lessons + all features, limited daily AI voice usage (15 questions/day)
-// - MAX ($100): ALL lessons + all features + FULL UNLIMITED AI voice & deep mentoring (500/day)
-export const FREE_MAX_LESSON_DAY = 3;
+// - FREE: strictly 5 lessons (Days 1..5), minimal AI trial (3 questions/day)
+// - PRO ($5/month): ALL lessons + all features, limited daily AI voice usage (15 questions/day)
+// - MAX ($960/year only): ALL lessons + all features + FULL UNLIMITED AI voice & deep mentoring (500/day)
+export const FREE_MAX_LESSON_DAY = 5;
 export const FREE_DAILY_VOICE_QUESTIONS = 3;
 export const PRO_DAILY_VOICE_QUESTIONS = 15;
 export const MAX_DAILY_VOICE_QUESTIONS = 500;
@@ -108,18 +105,25 @@ export function formatProviderLabel(provider: string): string {
   }
 }
 
+/** MAX faqat yillik sotiladi: MAX uchun har doim "yearly" qaytaradi. */
+export function normalizeBillingCycle(plan: PaidPlanTier, cycle: BillingCycle): BillingCycle {
+  return plan === "MAX" ? "yearly" : cycle;
+}
+
 export function getOrderPricing(
   plan: PaidPlanTier,
   cycle: BillingCycle,
 ): { usd: number; uzs: number; perMonthUsd: number } {
-  return PLAN_PRICING[plan][cycle];
+  if (plan === "MAX") return PLAN_PRICING.MAX!.yearly!;
+  return PLAN_PRICING[plan]![cycle]!;
 }
 
 export function getOrderAmountUzs(
   cycle: BillingCycle,
   plan: PaidPlanTier = "PRO",
 ): number {
-  return PLAN_PRICING[plan][cycle].uzs;
+  if (plan === "MAX") return PLAN_PRICING.MAX!.yearly!.uzs;
+  return PLAN_PRICING[plan]![cycle]!.uzs;
 }
 
 export function getCycleDurationDays(cycle: BillingCycle): number {

@@ -88,10 +88,13 @@ export function CheckoutView({
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [selectedPlan, setSelectedPlan] = useState<PaidPlanTier>(
-    user.plan === "PRO" && initialPlan === "PRO" ? "MAX" : initialPlan,
+  const startPlan: PaidPlanTier =
+    user.plan === "PRO" && initialPlan === "PRO" ? "MAX" : initialPlan;
+  const [selectedPlan, setSelectedPlan] = useState<PaidPlanTier>(startPlan);
+  // MAX faqat yillik: MAX bilan boshlansa sikl ham yillik bo'ladi
+  const [cycle, setCycle] = useState<BillingCycle>(
+    startPlan === "MAX" ? "yearly" : initialCycle,
   );
-  const [cycle, setCycle] = useState<BillingCycle>(initialCycle);
   const [qrProvider, setQrProvider] = useState<QrProviderChoice>("click_qr");
   const [paymentNumber, setPaymentNumber] = useState("");
   const [receiptDataUrl, setReceiptDataUrl] = useState<string | null>(null);
@@ -102,9 +105,12 @@ export function CheckoutView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [verifiedOrder, setVerifiedOrder] = useState<PaymentOrderRecord | null>(returnOrder);
 
-  const currentPrice = PLAN_PRICING[selectedPlan][cycle];
-  const proPrice = PLAN_PRICING.PRO[cycle];
-  const maxPrice = PLAN_PRICING.MAX[cycle];
+  const currentPrice =
+    selectedPlan === "MAX"
+      ? PLAN_PRICING.MAX!.yearly!
+      : PLAN_PRICING[selectedPlan]![cycle]!;
+  const proPrice = PLAN_PRICING.PRO![cycle]!;
+  const maxPrice = PLAN_PRICING.MAX!.yearly!;
   const activeQr = QR_PAYMENT_METHODS[qrProvider];
 
   const justUnlocked = verifiedOrder?.status === "PAID";
@@ -269,6 +275,8 @@ export function CheckoutView({
                 disabled={verifying}
                 onClick={() => {
                   setCycle("monthly");
+                  // Oylikda faqat PRO mavjud
+                  setSelectedPlan("PRO");
                   setErrorMsg(null);
                 }}
                 className={`rounded-xl py-2 text-xs font-extrabold transition sm:text-sm ${
@@ -297,8 +305,9 @@ export function CheckoutView({
               </button>
             </div>
 
-            {/* 2. PRO ($20) vs MAX ($100) Tier Selector */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* 2. PRO ($5) vs MAX ($960/yil) Tier Selector. Max faqat yillikda mavjud */}
+            {cycle === "yearly" ? (
+              <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 disabled={verifying}
@@ -361,6 +370,20 @@ export function CheckoutView({
                 </p>
               </button>
             </div>
+          ) : (
+            <div className="glass-card rounded-2xl p-4 text-center">
+              <p className="text-xs font-bold text-[#c6f432] mb-1">
+                Max — faqat yillik tarifda mavjud
+              </p>
+              <Link
+                href="/tolov?plan=MAX&cycle=yearly"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold border border-[#c6f432]/50 text-[#c6f432] hover:bg-[#c6f432]/10"
+              >
+                <span>Max ($960 / yil) ga o&apos;tish</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
 
             {/* 3. CLICK vs Uzum Bank QR */}
             <div className="space-y-3 rounded-3xl border border-white/12 bg-[#121214]/90 p-4 text-center sm:p-5">

@@ -14,6 +14,8 @@ import {
   Maximize2,
   Scale,
   Sparkles,
+  Target,
+  Zap,
 } from "lucide-react";
 import {
   APTITUDE_QUESTIONS,
@@ -43,6 +45,8 @@ const DIRECTION_ICONS: Record<DirectionIconKey, typeof Cpu> = {
   atom: Atom,
   compass: Compass,
   bookOpen: BookOpen,
+  zap: Zap,
+  target: Target,
 };
 
 export function StepDirectionIdentify({
@@ -163,6 +167,13 @@ export function StepDirectionIdentify({
                   </span>
 
                   <div className="flex items-center gap-1.5">
+                    {track.intensive && (
+                      <span
+                        className="rounded-full px-2 py-0.5 font-mono text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30"
+                      >
+                        INTENSIV
+                      </span>
+                    )}
                     {answeredCount > 0 && (
                       <span
                         className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${

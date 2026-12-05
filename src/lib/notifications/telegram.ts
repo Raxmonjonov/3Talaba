@@ -15,6 +15,17 @@ function escapeHtml(raw: string): string {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * receiptNote oxirida "||IMG:data:image/..." ko'rinishida ~1 MB base64 chek rasmi turadi.
+ * Telegram xabari 4096 belgidan oshmasligi kerak, shuning uchun rasmni olib tashlaymiz.
+ */
+function stripReceiptImage(note: string): string {
+  const idx = note.indexOf("||IMG:");
+  if (idx === -1) return note.slice(0, 500);
+  const text = note.slice(0, idx).trim();
+  return `${text || "—"} (chek rasmi admin panelda)`.slice(0, 500);
+}
+
 async function appendTelegramOutbox(item: TelegramOutboxItem): Promise<void> {
   try {
     const dir = path.join(process.cwd(), "data");
@@ -118,9 +129,9 @@ export async function notifyPaymentEventTelegram(params: {
     params.customerPhone
       ? `📞 <b>Telefon:</b> <code>${escapeHtml(params.customerPhone)}</code>`
       : "",
-    `💳 <b>Summa:</b> <b>${formattedAmount} so'm</b> (${params.billingCycle === "yearly" ? "Yillik Pro" : "Oylik Pro"})`,
+    `💳 <b>Summa:</b> <b>${formattedAmount} so'm</b> (${escapeHtml(params.billingCycle)})`,
     `🏦 <b>To'lov usuli:</b> ${escapeHtml(params.provider.toUpperCase())}`,
-    params.receiptNote ? `📝 <b>Izoh/Chek:</b> ${escapeHtml(params.receiptNote)}` : "",
+    params.receiptNote ? `📝 <b>Izoh/Chek:</b> ${escapeHtml(stripReceiptImage(params.receiptNote))}` : "",
   ].filter(Boolean);
 
   await sendTelegramAdminAlert(lines);

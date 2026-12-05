@@ -9,7 +9,7 @@ interface RegisterPageProps {
 export default async function RegisterPage({ searchParams }: RegisterPageProps) {
   const params = await searchParams;
   const nextHref =
-    params.next && params.next.startsWith("/") && !params.next.startsWith("//")
+    params.next && /^\/(?![/\\])/.test(params.next)
       ? params.next
       : "/dars";
 

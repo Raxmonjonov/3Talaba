@@ -8,6 +8,7 @@ import {
 import { listAllEnrollmentsForAdmin } from "@/lib/applications/store";
 import {
   cancelOrRefundOrder,
+  getPaymentOrderById,
   listAllPaymentOrdersForAdmin,
   markOrderPaidAndActivatePro,
 } from "@/lib/billing/orders";
@@ -97,9 +98,12 @@ export async function PATCH(req: Request) {
   const data = parsed.data;
 
   if (data.action === "approve_order") {
+    // Mavjud providerTxId ni saqlab qolamiz: QR buyurtmalarda unda chekni qayta ishlatishdan
+    // himoya qiluvchi markerlar (PAYNUM/SHA), Payme/Click'da esa provayder tranzaksiya ID si turadi.
+    const current = await getPaymentOrderById(data.orderId);
     const order = await markOrderPaidAndActivatePro({
       orderId: data.orderId,
-      providerTxId: `ADMIN-${Date.now()}`,
+      providerTxId: current?.providerTxId ?? `ADMIN-${Date.now()}`,
     });
     if (!order) {
       return NextResponse.json({ error: "Buyurtma topilmadi" }, { status: 404 });

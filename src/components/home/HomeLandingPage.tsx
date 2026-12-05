@@ -109,8 +109,8 @@ const PLANS = [
     id: "pro",
     planParam: "PRO" as const,
     name: "Pro",
-    price: "$20",
-    subPrice: "256 000 so'm",
+    price: "$5",
+    subPrice: "64 000 so'm",
     period: "oyiga",
     badge: "OMMABOP",
     description:
@@ -128,9 +128,9 @@ const PLANS = [
     id: "max",
     planParam: "MAX" as const,
     name: "Max",
-    price: "$100",
-    subPrice: "1 280 000 so'm",
-    period: "oyiga",
+    price: "$960",
+    subPrice: "12 290 000 so'm",
+    period: "yiliga",
     badge: "100% TO'LIQ AI",
     description:
       "Hech qanday AI cheklovlarisiz, shaxsiy AI ustoz bilan cheksiz jonli muloqot va maksimal natija uchun.",
@@ -630,14 +630,14 @@ export function HomeLandingPage({ user }: HomeLandingPageProps) {
                       {plan.planParam === "MAX"
                         ? user?.plan === "MAX"
                           ? "MAX Faol — Darsga o'tish"
-                          : "Max ($100) Tanlash"
+                          : "Max ($960 / yil) Tanlash"
                         : plan.planParam === "PRO"
                           ? user?.plan === "PRO" || user?.plan === "MAX"
                             ? "Obuna Faol — Darsga o'tish"
-                            : "Pro ($20) Tanlash"
+                            : "Pro ($5) Tanlash"
                           : user
                             ? "Dars bo'limiga o'tish"
-                            : "3 ta Bepul Darsni Boshlash"}
+                            : "5 ta Bepul Darsni Boshlash"}
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>

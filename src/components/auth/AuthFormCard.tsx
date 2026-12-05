@@ -20,7 +20,8 @@ export function AuthFormCard({ mode, nextHref = "/dars" }: AuthFormCardProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isRegister = mode === "register";
-  const safeNext = nextHref.startsWith("/") && !nextHref.startsWith("//") ? nextHref : "/dars";
+  // "//evil.com" va "/\evil.com" (brauzer uni "//" deb o'qiydi) tashqi saytga yo'naltirmasligi uchun
+  const safeNext = /^\/(?![/\\])/.test(nextHref) ? nextHref : "/dars";
   const nextQuery = safeNext !== "/dars" ? `?next=${encodeURIComponent(safeNext)}` : "";
 
   const handleSubmit = async (e: React.FormEvent) => {

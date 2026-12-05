@@ -21,6 +21,16 @@ interface OutboxEmailEntry {
   meta?: Record<string, unknown>;
 }
 
+/** Foydalanuvchi kiritgan matnni (ism, telefon, izoh) email HTML ichiga xavfsiz joylash */
+function esc(raw: string | number | null | undefined): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function appendOutboxLog(entry: OutboxEmailEntry): Promise<void> {
   try {
     const dir = path.join(process.cwd(), "data");
@@ -149,15 +159,15 @@ export async function sendLessonStartedEmail(
         FLUX CAMPUS · DARS BOSHLANDI
       </div>
       <h1 style="margin:18px 0 10px;font-size:24px;color:#ffffff;">
-        Salom, ${payload.studentName}! Darsingiz boshlandi.
+        Salom, ${esc(payload.studentName)}! Darsingiz boshlandi.
       </h1>
       <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#d4d4d8;">
         Bugungi <strong>2 soatlik</strong> jonli AI darsingiz ochildi. Belgilangan vaqt tugamasidan to'liq ekranli darsga kiring:
       </p>
       <div style="background:#121214;border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:16px;margin-bottom:22px;font-size:14px;color:#e4e4e7;">
-        <div><strong>Universitet:</strong> #${payload.universityRank} ${payload.universityName}</div>
-        <div style="margin-top:6px;"><strong>Yo'nalish:</strong> ${payload.directionTitle}</div>
-        <div style="margin-top:6px;"><strong>Dars vaqti:</strong> ${payload.windowLabel} (2 soat)</div>
+        <div><strong>Universitet:</strong> #${esc(payload.universityRank)} ${esc(payload.universityName)}</div>
+        <div style="margin-top:6px;"><strong>Yo'nalish:</strong> ${esc(payload.directionTitle)}</div>
+        <div style="margin-top:6px;"><strong>Dars vaqti:</strong> ${esc(payload.windowLabel)} (2 soat)</div>
       </div>
       <a href="${lessonUrl}" style="display:inline-block;background:#c6f432;color:#0b0b0c;text-decoration:none;font-weight:800;font-size:15px;padding:14px 26px;border-radius:12px;">
         Darsga kirish →
@@ -200,12 +210,12 @@ export async function sendPasswordResetEmail(params: {
         FLUX CAMPUS · XAVFSIZLIK
       </div>
       <h1 style="margin:18px 0 10px;font-size:22px;color:#ffffff;">
-        Salom, ${params.studentName}!
+        Salom, ${esc(params.studentName)}!
       </h1>
       <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#d4d4d8;">
         Hisobingiz parolini yangilash uchun so'rov qabul qilindi. Quyidagi tugmani bosib yangi parol o'rnating (havola 30 daqiqa amal qiladi):
       </p>
-      <a href="${params.resetUrl}" style="display:inline-block;background:#c6f432;color:#0b0b0c;text-decoration:none;font-weight:800;font-size:15px;padding:14px 26px;border-radius:12px;">
+      <a href="${esc(params.resetUrl)}" style="display:inline-block;background:#c6f432;color:#0b0b0c;text-decoration:none;font-weight:800;font-size:15px;padding:14px 26px;border-radius:12px;">
         Yangi parol o'rnatish →
       </a>
       <p style="margin:20px 0 0;font-size:12px;color:#a1a1aa;">
@@ -226,7 +236,8 @@ export async function sendPasswordResetEmail(params: {
     subject,
     html,
     text,
-    meta: { type: "password-reset", resetUrl: params.resetUrl },
+    // Reset havolasini (amaldagi token) log fayliga yozmaymiz
+    meta: { type: "password-reset" },
   });
 }
 
@@ -253,14 +264,14 @@ export async function sendAdminOrderAlertEmail(params: {
 
   const html = `
     <div style="font-family:'Segoe UI',Arial,sans-serif;background:#0b0b0c;color:#ffffff;padding:28px;border-radius:18px;max-width:560px;margin:0 auto;border:1px solid rgba(198,244,50,0.4);">
-      <h2 style="margin:0 0 12px;color:#c6f432;">Yangi To'lov Buyurtmasi (#${params.orderId})</h2>
+      <h2 style="margin:0 0 12px;color:#c6f432;">Yangi To'lov Buyurtmasi (#${esc(params.orderId)})</h2>
       <div style="background:#121214;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:16px;font-size:14px;line-height:1.7;color:#e4e4e7;">
-        <div><strong>Mijoz:</strong> ${params.userName} (${params.userEmail})</div>
-        <div><strong>Telefon:</strong> ${params.customerPhone || "—"}</div>
-        <div><strong>Summa:</strong> ${formattedAmount} so'm (${params.billingCycle === "yearly" ? "Yillik Pro" : "Oylik Pro"})</div>
-        <div><strong>To'lov usuli:</strong> ${params.provider.toUpperCase()}</div>
-        <div><strong>Holati:</strong> ${params.status}</div>
-        <div><strong>Chek / Izoh:</strong> ${cleanNote}</div>
+        <div><strong>Mijoz:</strong> ${esc(params.userName)} (${esc(params.userEmail)})</div>
+        <div><strong>Telefon:</strong> ${esc(params.customerPhone || "—")}</div>
+        <div><strong>Summa:</strong> ${formattedAmount} so'm (${esc(params.billingCycle)})</div>
+        <div><strong>To'lov usuli:</strong> ${esc(params.provider.toUpperCase())}</div>
+        <div><strong>Holati:</strong> ${esc(params.status)}</div>
+        <div><strong>Chek / Izoh:</strong> ${esc(cleanNote)}</div>
       </div>
       <a href="${adminUrl}" style="display:inline-block;margin-top:18px;background:#c6f432;color:#0b0b0c;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:10px;">
         Admin panelda tasdiqlash (PRO yoqish) →

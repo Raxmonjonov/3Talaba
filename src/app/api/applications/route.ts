@@ -78,6 +78,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Tanlangan yo'nalish topilmadi" }, { status: 400 });
   }
 
+  const existingEnrollment = await getSingleUserEnrollment(currentUser.id);
+  const gatedExisting = existingEnrollment
+    ? evaluateEnrollmentStatus(existingEnrollment, currentUser.plan ?? "FREE").requiresProUpgrade
+    : false;
+
   const { storage, application } = await enrollOrUpdateSingleTrack({
     userId: currentUser.id,
     userEmail: currentUser.email,
@@ -93,7 +98,7 @@ export async function POST(req: Request) {
     completedModules,
     currentModuleIndex,
     questionsAsked,
-    finishTodayLesson,
+    finishTodayLesson: finishTodayLesson && !gatedExisting,
   });
 
   const status = evaluateEnrollmentStatus(application, currentUser.plan ?? "FREE");
@@ -132,7 +137,11 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Tanlangan yo'nalish topilmadi" }, { status: 404 });
   }
 
-  if (parsed.data.finishTodayLesson) {
+  // Bepul limitdan o'tgan foydalanuvchi darsni "yakunlab" kunlarni oshira olmaydi
+  const plan = currentUser.plan ?? "FREE";
+  const gated = evaluateEnrollmentStatus(existing, plan).requiresProUpgrade;
+
+  if (parsed.data.finishTodayLesson && !gated) {
     const { application } = await enrollOrUpdateSingleTrack({
       userId: currentUser.id,
       userEmail: currentUser.email,

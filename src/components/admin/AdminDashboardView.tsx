@@ -526,7 +526,7 @@ export function AdminDashboardView({
                               }
                               className="rounded-xl border border-[#c6f432]/50 bg-[#c6f432]/15 px-2.5 py-1.5 text-[11px] font-bold text-[#c6f432] hover:bg-[#c6f432]/25"
                             >
-                              +PRO ($20)
+                              +PRO ($5)
                             </button>
                           )}
 
@@ -539,7 +539,7 @@ export function AdminDashboardView({
                                   action: "set_user_plan",
                                   userId: u.id,
                                   plan: "MAX",
-                                  durationDays: 30,
+                                  durationDays: 365,
                                 })
                               }
                               className="btn-neon inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold"
@@ -549,7 +549,7 @@ export function AdminDashboardView({
                               ) : (
                                 <Crown className="h-3 w-3" />
                               )}
-                              <span>+MAX ($100)</span>
+                              <span>+MAX ($960 / yil)</span>
                             </button>
                           )}
 

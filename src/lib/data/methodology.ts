@@ -101,7 +101,9 @@ export type DirectionIconKey =
   | "scale"
   | "atom"
   | "compass"
-  | "bookOpen";
+  | "bookOpen"
+  | "zap"
+  | "target";
 
 export interface DirectionTrack {
   id: string;
@@ -112,6 +114,7 @@ export interface DirectionTrack {
   spokenSubjects: string;
   spikeProjectIdea: string;
   careerOutcomes: string;
+  intensive?: boolean;
 }
 
 export const DIRECTION_TRACKS: DirectionTrack[] = [
@@ -202,6 +205,86 @@ export const DIRECTION_TRACKS: DirectionTrack[] = [
     spikeProjectIdea:
       "tengdoshlar va kichik sinflar uchun bepul o'quv yoki motivatsiya to'garagi ochib, yoshlarga amalda yordam berish",
     careerOutcomes: "Psixolog, ta'lim loyihalari rahbari, maslahatchi",
+  },
+  // ════════════════════════════════════════════════════════════════════
+  // 10-SINF — TIG'IRALLASHTIRILGAN (INTENSIV) YO'NALISHLAR
+  // Hamma fanlarni o'rganadi, lekin 1,5 yillik muddat bilan tezroq tempoda
+  // ════════════════════════════════════════════════════════════════════
+  {
+    id: "grade10-intensiv",
+    title: "10-Sinf — Tig'irallashtirilgan Universitet Tayyorgarligi",
+    shortTitle: "10-Sinf Intensiv",
+    iconKey: "target",
+    intensive: true,
+    coreSubjects: ["Matematika", "Fizika", "Ingliz tili", "Kimyo", "Biologiya", "Tarix"],
+    spokenSubjects: "hamma asosiy fanlarni chuqurroq va tezroq o'rganish",
+    spikeProjectIdea:
+      "10-sinfda allaqachon bitta kuchli amaliy loyiga (spike) ishlashtirib, uni olimpiada yoki sayt orqali quriga berish",
+    careerOutcomes: "Har qanday yo'nalish uchun kuchriq tayyorgarlik, grantlar va yuqori imtihon ballari",
+  },
+  {
+    id: "grade10-intensiv-medicine",
+    title: "10-Sinf Intensiv — Tibbiyot va Kimyo",
+    shortTitle: "10-Tibbiyot Intensiv",
+    iconKey: "heartPulse",
+    intensive: true,
+    coreSubjects: ["Biologiya", "Kimyo", "Matematika", "Ingliz tili"],
+    spokenSubjects: "tibbiyot, biologiya va kimyo fanlarini chuqurroq o'rganish",
+    spikeProjectIdea:
+      "klinika yoki laboratoriyada ko'ngilli bo'lib, biologiya-kimyo olimpiadasiga tayyorlanish",
+    careerOutcomes: "Xalqaro shifokor, jarroh, biotexnolog olim",
+  },
+  {
+    id: "grade10-intensiv-engineering",
+    title: "10-Sinf Intensiv — Muhandislik va Texnologiyalar",
+    shortTitle: "10-Muhandislik Intensiv",
+    iconKey: "cog",
+    intensive: true,
+    coreSubjects: ["Oliy Matematika", "Fizika", "Informatika", "Ingliz tili"],
+    spokenSubjects: "matematika, fizika va dasturlashni intensiv o'rganish",
+    spikeProjectIdea:
+      "qo'lda ishlaydigan robot, aqlli qurilma yoki texnik loyihani yasab, musobaqada Namoyish etish",
+    careerOutcomes: "IT muhandisi, robototexnik, aerokosmik muhandis",
+  },
+  // ════════════════════════════════════════════════════════════════════
+  // 11-SINF — TIG'IRALLASHTIRILGAN (INTENSIV) YO'NALISHLAR
+  // Tez qabul yili: IELTS, SAT, insho, grant hujjatlari barcha bir vaqtda
+  // ════════════════════════════════════════════════════════════════════
+  {
+    id: "grade11-intensiv",
+    title: "11-Sinf — Tig'irallashtirilgan Qabul Tayyorgarligi",
+    shortTitle: "11-Sinf Intensiv",
+    iconKey: "zap",
+    intensive: true,
+    coreSubjects: ["Matematika", "Ingliz tili", "SAT / IELTS", "Insho yozish", "Portfolio"],
+    spokenSubjects: "IELTS, SAT, insho (Personal Statement) va grant hujjatlarini bir vaqtda o'rganish",
+    spikeProjectIdea:
+      "keyingi 2-3 oyda kuchli sertifikat, IELTS va SAT ballini yig'ib, grantlarga hujjat yuborish",
+    careerOutcomes: "Har qanday xorijiy universitetga 100% grantga kirish",
+  },
+  {
+    id: "grade11-intensiv-medicine",
+    title: "11-Sinf Intensiv — Tibbiyot Qabul",
+    shortTitle: "11-Tibbiyot Intensiv",
+    iconKey: "heartPulse",
+    intensive: true,
+    coreSubjects: ["Biologiya", "Kimyo", "Ingliz tili (IELTS)", "Matematika"],
+    spokenSubjects: "tibbiyot universitetlariga kirish uchun IMAT, BMAT va IELTS intensiv tayyorgarligi",
+    spikeProjectIdea:
+      "klinikada tajriba o'rganish, biologiya-kimyo maqolasi yozish va grant uchun portfolio tayyorlash",
+    careerOutcomes: "Xalqaro shifokor, jarroh, biotexnolog olim",
+  },
+  {
+    id: "grade11-intensiv-engineering",
+    title: "11-Sinf Intensiv — IT va Muhendislik Qabul",
+    shortTitle: "11-IT Intensiv",
+    iconKey: "cpu",
+    intensive: true,
+    coreSubjects: ["Oliy Matematika", "Fizika", "Informatika", "Ingliz tili (IELTS/SAT)"],
+    spokenSubjects: "IT va muhandislik yo'nalishlari uchun SAT, IELTS va.portfolio intensiv tayyorgarligi",
+    spikeProjectIdea:
+      "sayt, mobil ilova yoki telegram bot yasab, dasturlash musobaqasida qatnashish va grantlarga ariza berish",
+    careerOutcomes: "AI dasturchi, IT muhandis, startap asoschisi",
   },
 ];
 

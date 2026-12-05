@@ -128,13 +128,13 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
                 className="btn-neon inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-mono text-xs font-extrabold"
               >
                 <Crown className="h-3.5 w-3.5" />
-                <span>Pro ($20) / Max ($100)</span>
+                <span>Pro ($5) / Max ($960/yil)</span>
               </Link>
             )}
 
             <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-mono text-xs font-bold text-zinc-200">
               <Lock className="h-3.5 w-3.5 text-[#c6f432]" />
-              <span>{isPaid ? "Barcha darslar ochiq" : "Tekin: 3 ta dars"}</span>
+              <span>{isPaid ? "Barcha darslar ochiq" : "Tekin: 5 ta dars"}</span>
             </span>
           </div>
         </div>
@@ -220,13 +220,13 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
                     <div className="space-y-1.5">
                       <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black uppercase text-[#c6f432]">
                         <Crown className="h-4 w-4" />
-                        3 TA BEPUL DARS YAKUNLANDI · {enrollment.currentDayNumber}-DARS
+                        5 TA BEPUL DARS YAKUNLANDI · {enrollment.currentDayNumber}-DARS
                       </span>
                       <h3 className="text-lg font-black text-white sm:text-xl">
-                        Barcha darslarni ochish uchun Pro ($20) yoki Max ($100) ni yoqing
+                        Barcha darslarni ochish uchun Pro ($5) yoki Max ($960/yil) ni yoqing
                       </h3>
                       <p className="text-xs leading-relaxed text-zinc-300">
-                        Pro ($20/oy) — barcha darslar va standart AI; Max ($100/oy) — barcha
+                        Pro ($5/oy) — barcha darslar va standart AI; Max ($960/yil) — barcha
                         darslar va cheklovsiz 100% AI ustoz.
                       </p>
                     </div>
@@ -236,13 +236,13 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
                         href="/tolov?plan=PRO"
                         className="glass-card inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-5 py-3 text-xs font-extrabold text-white hover:text-[#c6f432]"
                       >
-                        <span>Pro ($20)</span>
+                        <span>Pro ($5)</span>
                       </Link>
                       <Link
-                        href="/tolov?plan=MAX"
+                        href="/tolov?plan=MAX&cycle=yearly"
                         className="btn-neon inline-flex shrink-0 items-center gap-2 rounded-2xl px-5 py-3 text-xs font-extrabold"
                       >
-                        <span>Max ($100)</span>
+                        <span>Max ($960 / yil)</span>
                         <ArrowRight className="h-4 w-4" />
                       </Link>
                     </div>

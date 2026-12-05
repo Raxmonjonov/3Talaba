@@ -55,19 +55,19 @@ export default async function OfertaPage() {
             </h2>
             <p>
               2.1. <strong>Boshlang&apos;ich (Bepul) tarif:</strong> Top 300 universitet talablarini
-              ko&apos;rish, yo&apos;nalish diagnostikasi va dastlabki <strong>3 ta dars</strong>{" "}
+              ko&apos;rish, yo&apos;nalish diagnostikasi va dastlabki <strong>5 ta dars</strong>{" "}
               (kuniga 3 ta sinov ovozli AI savol limiti bilan).
             </p>
             <p>
-              2.2. <strong>Pro ($20/oy) va Max ($100/oy) pullik obunalari:</strong> Barcha kunlik 2
+              2.2. <strong>Pro ($5/oy) va Max ($960/yil) pullik obunalari:</strong> Barcha kunlik 2
               soatlik darslarga to&apos;liq kirish. Pro tarifida barcha funksiyalar va kuniga 15 ta
               ovozli AI savol kvotasi; Max tarifida esa sun&apos;iy intellekt ustozdan hech qanday
               cheklovsiz 100% to&apos;liq foydalanish imkoniyati taqdim etiladi.
             </p>
             <p>
-              2.3. Amaldagi narxlar: <strong>Pro</strong> — oylik $20 (256 000 so&apos;m), yillik
-              $192 (2 450 000 so&apos;m); <strong>Max</strong> — oylik $100 (1 280 000 so&apos;m),
-              yillik $960 (12 290 000 so&apos;m).
+              2.3. Amaldagi narxlar: <strong>Pro</strong> — oylik $5 (64 000 so&apos;m), yillik
+              $48 (614 400 so&apos;m); <strong>Max</strong> — yillik $960 (12 290 000 so&apos;m).
+              Maxning oylik ta'rifi mavjud emas.
             </p>
           </section>
 
