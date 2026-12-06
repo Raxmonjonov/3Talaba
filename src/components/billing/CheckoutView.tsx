@@ -305,7 +305,7 @@ export function CheckoutView({
               </button>
             </div>
 
-            {/* 2. PRO ($5) vs MAX ($960/yil) Tier Selector. Max faqat yillikda mavjud */}
+            {/* 2. PRO ($5) vs MAX ($25/yil) Tier Selector. Max faqat yillikda mavjud */}
             {cycle === "yearly" ? (
               <div className="grid grid-cols-2 gap-3">
               <button
@@ -379,7 +379,7 @@ export function CheckoutView({
                 href="/tolov?plan=MAX&cycle=yearly"
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold border border-[#c6f432]/50 text-[#c6f432] hover:bg-[#c6f432]/10"
               >
-                <span>Max ($960 / yil) ga o&apos;tish</span>
+                <span>Max ($25 / yil) ga o&apos;tish</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>

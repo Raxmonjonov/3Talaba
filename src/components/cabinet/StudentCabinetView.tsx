@@ -128,7 +128,7 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
                 className="btn-neon inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-mono text-xs font-extrabold"
               >
                 <Crown className="h-3.5 w-3.5" />
-                <span>Pro ($5) / Max ($960/yil)</span>
+                <span>Pro ($5) / Max ($25/yil)</span>
               </Link>
             )}
 

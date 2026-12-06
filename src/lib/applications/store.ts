@@ -235,7 +235,7 @@ export function evaluateEnrollmentStatus(
     dailyVoiceQuestionsUsed,
     dailyVoiceQuestionsLimit,
     statusMessage: requiresProUpgrade
-      ? "Bepul tarifdagi 5 ta dars yakunlandi — barcha darslarni ochish uchun Pro ($5/oy) yoki Max ($960/yil) tarifini faollashtiring"
+      ? "Bepul tarifdagi 5 ta dars yakunlandi — barcha darslarni ochish uchun Pro ($5/oy) yoki Max ($25/yil) tarifini faollashtiring"
       : isLessonOpenNow
         ? "Dars boshlandi — 2 soatlik jonli AI dars ochiq"
         : "Keyingi darsga tayyorgarlik qiling",

@@ -28,7 +28,7 @@ Interfeys va AI ustoz to'liq o'zbek tilida. Dars ekranida yozuv yo'q, hammasi ov
 |---|---|---|
 | **Free** | Bepul | 5 ta dars (1–5-kunlar), kuniga 3 ta ovozli AI savol |
 | **Pro** | $5/oy yoki $48/yil (64 000 / 614 400 so'm) | Barcha darslar, kuniga 15 ta ovozli AI savol |
-| **Max** | Faqat yillik: $960/yil (12 290 000 so'm) | Barcha darslar va cheksiz AI ustoz (kuniga 500 savol) |
+| **Max** | Faqat yillik: $25/yil (320 000 so'm) | Barcha darslar va cheksiz AI ustoz (kuniga 500 savol) |
 
 Narxlar va limitlar bitta joyda turadi: [src/lib/billing/plans.ts](src/lib/billing/plans.ts).
 

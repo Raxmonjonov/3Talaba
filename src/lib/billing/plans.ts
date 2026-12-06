@@ -13,9 +13,8 @@ export type PaidPlanTier = "PRO" | "MAX";
 // Exchange benchmark for UZS QR transfers (1 USD = 12,800 UZS)
 export const USD_TO_UZS_RATE = 12_800;
 
-// MAX ($100/month, $960/year -20%)
-export const MAX_MONTHLY_USD = 100;
-export const MAX_YEARLY_USD = 960; // $80/mo
+// MAX: faqat yillik, $25/yil (~$2.08/oy)
+export const MAX_YEARLY_USD = 25;
 
 // PRO oylik va yillikda mavjud; MAX faqat yillikda (oylik olib tashlandi)
 export const PLAN_PRICING: Record<
@@ -37,9 +36,9 @@ export const PLAN_PRICING: Record<
   MAX: {
     // Faqat yillik oylik tarif olib tashlandi
     yearly: {
-      usd: 960,
-      uzs: 12_290_000,
-      perMonthUsd: 80,
+      usd: MAX_YEARLY_USD,
+      uzs: MAX_YEARLY_USD * USD_TO_UZS_RATE, // 320 000 so'm
+      perMonthUsd: 2.08,
     },
   },
 };
@@ -53,7 +52,7 @@ export const YEARLY_PRO_PRICE_UZS = PRO_YEARLY_USD * USD_TO_UZS_RATE; // 614,400
 // Lesson & AI Voice Quotas:
 // - FREE: strictly 5 lessons (Days 1..5), minimal AI trial (3 questions/day)
 // - PRO ($5/month): ALL lessons + all features, limited daily AI voice usage (15 questions/day)
-// - MAX ($960/year only): ALL lessons + all features + FULL UNLIMITED AI voice & deep mentoring (500/day)
+// - MAX ($25/year only): ALL lessons + all features + FULL UNLIMITED AI voice & deep mentoring (500/day)
 export const FREE_MAX_LESSON_DAY = 5;
 export const FREE_DAILY_VOICE_QUESTIONS = 3;
 export const PRO_DAILY_VOICE_QUESTIONS = 15;

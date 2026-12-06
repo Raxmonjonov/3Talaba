@@ -59,14 +59,14 @@ export default async function OfertaPage() {
               (kuniga 3 ta sinov ovozli AI savol limiti bilan).
             </p>
             <p>
-              2.2. <strong>Pro ($5/oy) va Max ($960/yil) pullik obunalari:</strong> Barcha kunlik 2
+              2.2. <strong>Pro ($5/oy) va Max ($25/yil) pullik obunalari:</strong> Barcha kunlik 2
               soatlik darslarga to&apos;liq kirish. Pro tarifida barcha funksiyalar va kuniga 15 ta
               ovozli AI savol kvotasi; Max tarifida esa sun&apos;iy intellekt ustozdan hech qanday
               cheklovsiz 100% to&apos;liq foydalanish imkoniyati taqdim etiladi.
             </p>
             <p>
               2.3. Amaldagi narxlar: <strong>Pro</strong> — oylik $5 (64 000 so&apos;m), yillik
-              $48 (614 400 so&apos;m); <strong>Max</strong> — yillik $960 (12 290 000 so&apos;m).
+              $48 (614 400 so&apos;m); <strong>Max</strong> — yillik $25 (320 000 so&apos;m).
               Maxning oylik ta'rifi mavjud emas.
             </p>
           </section>

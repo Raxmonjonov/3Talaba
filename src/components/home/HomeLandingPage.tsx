@@ -128,8 +128,8 @@ const PLANS = [
     id: "max",
     planParam: "MAX" as const,
     name: "Max",
-    price: "$960",
-    subPrice: "12 290 000 so'm",
+    price: "$25",
+    subPrice: "320 000 so'm",
     period: "yiliga",
     badge: "100% TO'LIQ AI",
     description:
@@ -630,7 +630,7 @@ export function HomeLandingPage({ user }: HomeLandingPageProps) {
                       {plan.planParam === "MAX"
                         ? user?.plan === "MAX"
                           ? "MAX Faol — Darsga o'tish"
-                          : "Max ($960 / yil) Tanlash"
+                          : "Max ($25 / yil) Tanlash"
                         : plan.planParam === "PRO"
                           ? user?.plan === "PRO" || user?.plan === "MAX"
                             ? "Obuna Faol — Darsga o'tish"

@@ -549,7 +549,7 @@ export function AdminDashboardView({
                               ) : (
                                 <Crown className="h-3 w-3" />
                               )}
-                              <span>+MAX ($960 / yil)</span>
+                              <span>+MAX ($25 / yil)</span>
                             </button>
                           )}
 
