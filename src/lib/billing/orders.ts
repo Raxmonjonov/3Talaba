@@ -4,6 +4,7 @@ import path from "node:path";
 import { db } from "@/lib/db";
 import {
   assertLocalFileStoreAllowed,
+  getLocalDataDir,
   isLocalFileStoreAllowed,
   isPostgresConfigured,
 } from "@/lib/env";
@@ -150,7 +151,7 @@ async function readFallbackOrders(): Promise<PaymentOrderRecord[]> {
   // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
   if (!isLocalFileStoreAllowed()) return [];
   try {
-    const raw = await readFile(path.join(process.cwd(), "data", "orders.json"), "utf8");
+    const raw = await readFile(path.join(getLocalDataDir(), "orders.json"), "utf8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -160,7 +161,7 @@ async function readFallbackOrders(): Promise<PaymentOrderRecord[]> {
 
 async function writeFallbackOrders(orders: PaymentOrderRecord[]): Promise<void> {
   assertLocalFileStoreAllowed("orders");
-  const dir = path.join(process.cwd(), "data");
+  const dir = getLocalDataDir();
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "orders.json"), JSON.stringify(orders, null, 2), "utf8");
 }

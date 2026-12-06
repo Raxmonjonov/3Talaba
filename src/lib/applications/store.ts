@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import {
   assertLocalFileStoreAllowed,
+  getLocalDataDir,
   isLocalFileStoreAllowed,
   isPostgresConfigured,
 } from "@/lib/env";
@@ -303,7 +304,7 @@ async function readAllFallbackRecords(): Promise<StoredApplicationRecord[]> {
   // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
   if (!isLocalFileStoreAllowed()) return [];
   try {
-    const filePath = path.join(process.cwd(), "data", "applications.json");
+    const filePath = path.join(getLocalDataDir(), "applications.json");
     const raw = await readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -335,7 +336,7 @@ async function readAllFallbackRecords(): Promise<StoredApplicationRecord[]> {
 
 async function writeAllFallbackRecords(records: StoredApplicationRecord[]): Promise<void> {
   assertLocalFileStoreAllowed("applications");
-  const dir = path.join(process.cwd(), "data");
+  const dir = getLocalDataDir();
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "applications.json"), JSON.stringify(records, null, 2), "utf8");
 }

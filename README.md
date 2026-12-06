@@ -129,7 +129,6 @@ Foydali buyruqlar:
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID` | Admin Telegram xabarnomalari |
 | `PAYME_MERCHANT_ID`, `PAYME_SECRET_KEY`, `PAYME_TEST_MODE`, `PAYME_TEST_SECRET_KEY` | Payme Merchant API |
 | `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY`, `CLICK_MERCHANT_USER_ID` | Click Shop API |
-| `PAYMENT_SANDBOX_MODE` | `true` bo'lsa, test to'lovi darhol obunani yoqadi. **Production'da yoqmang** |
 
 Email sozlanmagan bo'lsa, xatlar yuborilmaydi va `data/outbox-emails.json` ga yoziladi. Lokal ishlab chiqishda parolni tiklash havolasi API javobida qaytariladi.
 

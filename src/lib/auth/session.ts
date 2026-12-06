@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import {
   assertLocalFileStoreAllowed,
   getAdminEmails,
+  getLocalDataDir,
   isLocalFileStoreAllowed,
   isPostgresConfigured,
   isProduction,
@@ -332,7 +333,7 @@ async function readFallbackUsers(): Promise<StoredFallbackUser[]> {
   // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
   if (!isLocalFileStoreAllowed()) return [];
   try {
-    const filePath = path.join(process.cwd(), "data", "users.json");
+    const filePath = path.join(getLocalDataDir(), "users.json");
     const raw = await readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -343,7 +344,7 @@ async function readFallbackUsers(): Promise<StoredFallbackUser[]> {
 
 async function writeFallbackUsers(users: StoredFallbackUser[]): Promise<void> {
   assertLocalFileStoreAllowed("users");
-  const dir = path.join(process.cwd(), "data");
+  const dir = getLocalDataDir();
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "users.json"), JSON.stringify(users, null, 2), "utf8");
 }
@@ -654,7 +655,7 @@ async function readFallbackResetTokens(): Promise<StoredResetToken[]> {
   // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
   if (!isLocalFileStoreAllowed()) return [];
   try {
-    const raw = await readFile(path.join(process.cwd(), "data", "reset-tokens.json"), "utf8");
+    const raw = await readFile(path.join(getLocalDataDir(), "reset-tokens.json"), "utf8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -664,7 +665,7 @@ async function readFallbackResetTokens(): Promise<StoredResetToken[]> {
 
 async function writeFallbackResetTokens(list: StoredResetToken[]): Promise<void> {
   assertLocalFileStoreAllowed("reset-tokens");
-  const dir = path.join(process.cwd(), "data");
+  const dir = getLocalDataDir();
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "reset-tokens.json"), JSON.stringify(list, null, 2), "utf8");
 }

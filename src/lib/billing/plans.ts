@@ -5,8 +5,7 @@ export type PaymentProvider =
   | "click"
   | "payme"
   | "atmos"
-  | "manual"
-  | "sandbox";
+  | "manual";
 export type SubscriptionTier = "FREE" | "PRO" | "MAX";
 export type PaidPlanTier = "PRO" | "MAX";
 
@@ -97,8 +96,6 @@ export function formatProviderLabel(provider: string): string {
       return "ATMOS";
     case "manual":
       return "KARTA";
-    case "sandbox":
-      return "SANDBOX";
     default:
       return provider.toUpperCase();
   }

@@ -1,3 +1,5 @@
+import path from "node:path";
+
 export const DEFAULT_COMPANY_EMAIL = "Flux_companiy@protonmail.com";
 
 export function isPostgresConfigured(): boolean {
@@ -15,6 +17,14 @@ export function isServerlessRuntime(): boolean {
       process.env.VERCEL ||
       process.env.AWS_LAMBDA_FUNCTION_NAME,
   );
+}
+
+/**
+ * Lokal zaxira ombori papkasi. Testlar FLUX_DATA_DIR orqali vaqtinchalik papka beradi,
+ * shunda test yozuvlari loyihadagi data/ papkasiga hech qachon tushmaydi.
+ */
+export function getLocalDataDir(): string {
+  return process.env.FLUX_DATA_DIR?.trim() || path.join(process.cwd(), "data");
 }
 
 /**
@@ -57,12 +67,6 @@ export function getAdminEmails(): string[] {
     list.push(companyLower);
   }
   return list;
-}
-
-export function isPaymentSandboxEnabled(): boolean {
-  const explicit = process.env.PAYMENT_SANDBOX_MODE?.trim().toLowerCase();
-  if (explicit === "true" || explicit === "1") return true;
-  return false;
 }
 
 export interface PaymeConfig {

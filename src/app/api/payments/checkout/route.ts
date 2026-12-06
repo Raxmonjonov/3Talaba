@@ -21,7 +21,6 @@ import {
   getClickConfig,
   getPaymeConfig,
   getSupportEmail,
-  isPaymentSandboxEnabled,
 } from "@/lib/env";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
@@ -37,7 +36,6 @@ const createCheckoutSchema = z.object({
     "payme",
     "atmos",
     "manual",
-    "sandbox",
   ]),
   paymentNumber: z.string().trim().max(64).optional(),
   acceptedTerms: z.boolean().optional().default(true),
@@ -68,7 +66,6 @@ export async function GET(req: Request) {
     pricing: PLAN_PRICING,
     qrMethods: QR_PAYMENT_METHODS,
     supportEmail: getSupportEmail(),
-    sandboxEnabled: isPaymentSandboxEnabled(),
     order: specificOrder && specificOrder.userId === user.id ? specificOrder : null,
     orders,
   });
@@ -223,38 +220,7 @@ export async function POST(req: Request) {
     });
   }
 
-  // 2. Optional Sandbox mode
-  if (provider === "sandbox") {
-    if (!isPaymentSandboxEnabled()) {
-      return NextResponse.json(
-        { error: "Sandbox rejimi o'chirilgan." },
-        { status: 403 },
-      );
-    }
-
-    const order = await createPaymentOrder({
-      userId: user.id,
-      userEmail: user.email,
-      userName: user.name,
-      plan,
-      billingCycle,
-      provider: "sandbox",
-      status: "PENDING",
-    });
-
-    const paid = await markOrderPaidAndActivatePro({
-      orderId: order.id,
-      providerTxId: `SBX-${Date.now()}`,
-    });
-
-    return NextResponse.json({
-      ok: true,
-      mode: "instant_paid",
-      order: paid ?? order,
-    });
-  }
-
-  // 3. Optional API redirect gateways
+  // 2. Optional API redirect gateways
   if (provider === "payme") {
     const payme = getPaymeConfig();
     if (payme.enabled) {

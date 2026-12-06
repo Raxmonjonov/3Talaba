@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { getLocalDataDir } from "@/lib/env";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -54,7 +55,7 @@ const inflightRequests = new Map<string, Promise<Buffer | null>>();
 
 function getDiskCachePath(cacheKey: string): string {
   const hash = createHash("sha256").update(cacheKey).digest("hex").slice(0, 32);
-  return path.join(process.cwd(), "data", "tts-cache", `${hash}.wav`);
+  return path.join(getLocalDataDir(), "tts-cache", `${hash}.wav`);
 }
 
 async function readDiskCache(cacheKey: string): Promise<Buffer | null> {
@@ -68,7 +69,7 @@ async function readDiskCache(cacheKey: string): Promise<Buffer | null> {
 
 async function writeDiskCache(cacheKey: string, wav: Buffer): Promise<void> {
   try {
-    const dir = path.join(process.cwd(), "data", "tts-cache");
+    const dir = path.join(getLocalDataDir(), "tts-cache");
     await mkdir(dir, { recursive: true });
     await writeFile(getDiskCachePath(cacheKey), wav);
   } catch {

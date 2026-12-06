@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 import {
   DEFAULT_COMPANY_EMAIL,
   getAppUrl,
+  getLocalDataDir,
   getSupportEmail,
   isLocalFileStoreAllowed,
 } from "@/lib/env";
@@ -40,7 +41,7 @@ async function appendOutboxLog(entry: OutboxEmailEntry): Promise<void> {
   // Productionda xat mazmuni (foydalanuvchi email/ismi) diskka yozilmaydi
   if (!isLocalFileStoreAllowed()) return;
   try {
-    const dir = path.join(process.cwd(), "data");
+    const dir = getLocalDataDir();
     const filePath = path.join(dir, "outbox-emails.json");
     await mkdir(dir, { recursive: true });
     let list: OutboxEmailEntry[] = [];

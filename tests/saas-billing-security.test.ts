@@ -22,12 +22,14 @@ import {
   PLAN_PRICING,
   QR_PAYMENT_METHODS,
 } from "@/lib/billing/plans";
+import { getLocalDataDir } from "@/lib/env";
 import {
   checkRateLimit,
   resetRateLimitsForTests,
 } from "@/lib/security/rate-limit";
 
-const dataDir = path.join(process.cwd(), "data");
+// tests/setup.ts har bir test fayliga vaqtinchalik FLUX_DATA_DIR beradi
+const dataDir = getLocalDataDir();
 const usersPath = path.join(dataDir, "users.json");
 const ordersPath = path.join(dataDir, "orders.json");
 
