@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildPaywallOffers, buildPaywallSummary } from "@/lib/billing/paywall";
-import { PLAN_PRICING, formatUzs } from "@/lib/billing/plans";
+import {
+  buildPaywallOffers,
+  buildPaywallSummary,
+  buildVoiceQuotaPaywall,
+} from "@/lib/billing/paywall";
+import {
+  FREE_DAILY_VOICE_QUESTIONS,
+  PLAN_PRICING,
+  PRO_DAILY_VOICE_QUESTIONS,
+  formatUzs,
+} from "@/lib/billing/plans";
 
 describe("paywall summary", () => {
   const base = {
@@ -57,5 +66,21 @@ describe("paywall offers", () => {
     expect(yearly.priceUzsLabel).toBe(formatUzs(614_400));
     expect(yearly.savingsLabel).toBe(`${formatUzs(saving)} tejaysiz`);
     expect(offers.find((o) => o.id === "pro-monthly")!.priceUsdLabel).toBe("$5");
+  });
+});
+
+describe("voice quota paywall", () => {
+  it("offers every paid plan to a FREE student and names the free limit", () => {
+    const p = buildVoiceQuotaPaywall("FREE");
+    expect(p.dailyLimit).toBe(FREE_DAILY_VOICE_QUESTIONS);
+    expect(p.title).toContain(`${FREE_DAILY_VOICE_QUESTIONS} ta bepul savol`);
+    expect(p.offers.map((o) => o.id)).toEqual(["max-yearly", "pro-yearly", "pro-monthly"]);
+  });
+
+  it("offers only Max to a PRO student, since Pro is what they already have", () => {
+    const p = buildVoiceQuotaPaywall("PRO");
+    expect(p.dailyLimit).toBe(PRO_DAILY_VOICE_QUESTIONS);
+    expect(p.title).toContain(`${PRO_DAILY_VOICE_QUESTIONS} ta`);
+    expect(p.offers.map((o) => o.plan)).toEqual(["MAX"]);
   });
 });

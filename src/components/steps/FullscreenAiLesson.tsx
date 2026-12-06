@@ -32,6 +32,7 @@ import {
   LessonAudioEngine,
   type AudioOutputMode,
 } from "@/lib/voice/lesson-audio-engine";
+import { VoiceQuotaPaywall } from "@/components/billing/VoiceQuotaPaywall";
 
 interface FullscreenAiLessonProps {
   university: UniversityItem;
@@ -96,6 +97,10 @@ export function FullscreenAiLesson({
 
   const completedSet = useMemo(() => new Set(completedIndices), [completedIndices]);
   const [questionsAsked, setQuestionsAsked] = useState(0);
+  // Kunlik ovozli savol limiti tugagan tarif (null = limit bor)
+  const [quotaExhaustedPlan, setQuotaExhaustedPlan] = useState<"FREE" | "PRO" | null>(null);
+  const [showQuotaPaywall, setShowQuotaPaywall] = useState(false);
+  const quotaExhaustedRef = useRef(false);
   const [visualState, setVisualState] = useState<MentorVisualState>("READY");
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
     typeof document !== "undefined" ? Boolean(document.fullscreenElement) : true,
@@ -287,6 +292,11 @@ export function FullscreenAiLesson({
 
   const beginListening = useCallback(async () => {
     if (!isFullscreenRef.current || spaceHeldRef.current) return;
+    if (quotaExhaustedRef.current) {
+      // Limit tugagan: mikrofonni yoqmaymiz va serverga bo'sh so'rov yubormaymiz
+      setShowQuotaPaywall(true);
+      return;
+    }
     const engine = engineRef.current;
     if (!engine) return;
 
@@ -346,16 +356,31 @@ export function FullscreenAiLesson({
         ok?: boolean;
         transcript?: string;
         reply?: string;
+        requiresProUpgrade?: boolean;
+        requiresMaxUpgrade?: boolean;
       };
+
+      const quotaGatePlan = data.requiresProUpgrade
+        ? "FREE"
+        : data.requiresMaxUpgrade
+          ? "PRO"
+          : null;
 
       const replyText =
         data.reply?.trim() || "Savolingizni eshitdim. Keling, shu joyini yana davom ettiramiz.";
 
-      if (data.transcript) {
-        historyRef.current.push({ role: "student", text: data.transcript });
+      if (quotaGatePlan) {
+        // Limit xabari savol emas: tarixga ham, hisobga ham qo'shilmaydi
+        quotaExhaustedRef.current = true;
+        setQuotaExhaustedPlan(quotaGatePlan);
+        setShowQuotaPaywall(true);
+      } else {
+        if (data.transcript) {
+          historyRef.current.push({ role: "student", text: data.transcript });
+        }
+        historyRef.current.push({ role: "mentor", text: replyText });
+        setQuestionsAsked((q) => q + 1);
       }
-      historyRef.current.push({ role: "mentor", text: replyText });
-      setQuestionsAsked((q) => q + 1);
 
       if (!isFullscreenRef.current) {
         setVisualState("PAUSED");
@@ -522,6 +547,13 @@ export function FullscreenAiLesson({
           `,
         }}
       />
+
+      {showQuotaPaywall && quotaExhaustedPlan && (
+        <VoiceQuotaPaywall
+          plan={quotaExhaustedPlan}
+          onContinueLesson={() => setShowQuotaPaywall(false)}
+        />
+      )}
 
       {!isFullscreen && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0b0b0c]/85 backdrop-blur-3xl">

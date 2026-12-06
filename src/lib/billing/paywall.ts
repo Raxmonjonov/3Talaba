@@ -4,6 +4,7 @@ import {
   PRO_DAILY_VOICE_QUESTIONS,
   MAX_DAILY_VOICE_QUESTIONS,
   formatUzs,
+  getDailyVoiceLimitForPlan,
   type BillingCycle,
   type PaidPlanTier,
 } from "./plans";
@@ -125,5 +126,35 @@ export function buildPaywallSummary(input: PaywallProgressInput): PaywallSummary
     tasksCompleted: input.completedTasks.length,
     universityName: input.universityName,
     offers: buildPaywallOffers(),
+  };
+}
+
+/** Kunlik ovozli savol limiti tugaganda ko'rsatiladigan paywall ma'lumoti. */
+export interface VoiceQuotaPaywall {
+  plan: "FREE" | "PRO";
+  dailyLimit: number;
+  title: string;
+  description: string;
+  offers: PaywallOffer[];
+}
+
+export function buildVoiceQuotaPaywall(plan: "FREE" | "PRO"): VoiceQuotaPaywall {
+  const dailyLimit = getDailyVoiceLimitForPlan(plan);
+  const all = buildPaywallOffers();
+  if (plan === "PRO") {
+    return {
+      plan,
+      dailyLimit,
+      title: `Bugungi ${dailyLimit} ta ovozli savol tugadi`,
+      description: `Max tarifida AI ustozga kuniga ${MAX_DAILY_VOICE_QUESTIONS} tagacha savol berasiz. Hozircha darsni tinglashda davom etishingiz mumkin.`,
+      offers: all.filter((o) => o.plan === "MAX"),
+    };
+  }
+  return {
+    plan,
+    dailyLimit,
+    title: `Bugungi ${dailyLimit} ta bepul savol tugadi`,
+    description: `Pro tarifida kuniga ${PRO_DAILY_VOICE_QUESTIONS} ta, Max tarifida ${MAX_DAILY_VOICE_QUESTIONS} tagacha savol berasiz. Hozircha darsni tinglashda davom etishingiz mumkin.`,
+    offers: all,
   };
 }
