@@ -2,7 +2,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
-import { isPostgresConfigured } from "@/lib/env";
+import {
+  assertLocalFileStoreAllowed,
+  isLocalFileStoreAllowed,
+  isPostgresConfigured,
+} from "@/lib/env";
 import { sendLessonStartedEmail } from "@/lib/email/mailer";
 import { notifyNewLeadTelegram } from "@/lib/notifications/telegram";
 import {
@@ -296,6 +300,8 @@ function hydrateLegacyRecord(
 }
 
 async function readAllFallbackRecords(): Promise<StoredApplicationRecord[]> {
+  // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
+  if (!isLocalFileStoreAllowed()) return [];
   try {
     const filePath = path.join(process.cwd(), "data", "applications.json");
     const raw = await readFile(filePath, "utf8");
@@ -328,6 +334,7 @@ async function readAllFallbackRecords(): Promise<StoredApplicationRecord[]> {
 }
 
 async function writeAllFallbackRecords(records: StoredApplicationRecord[]): Promise<void> {
+  assertLocalFileStoreAllowed("applications");
   const dir = path.join(process.cwd(), "data");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "applications.json"), JSON.stringify(records, null, 2), "utf8");

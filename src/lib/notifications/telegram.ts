@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getTelegramConfig } from "@/lib/env";
+import { getTelegramConfig, isLocalFileStoreAllowed } from "@/lib/env";
 
 interface TelegramOutboxItem {
   message: string;
@@ -27,6 +27,8 @@ function stripReceiptImage(note: string): string {
 }
 
 async function appendTelegramOutbox(item: TelegramOutboxItem): Promise<void> {
+  // Productionda xabar mazmuni (ariza/to'lov ma'lumotlari) diskka yozilmaydi
+  if (!isLocalFileStoreAllowed()) return;
   try {
     const dir = path.join(process.cwd(), "data");
     const filePath = path.join(dir, "outbox-telegram.json");

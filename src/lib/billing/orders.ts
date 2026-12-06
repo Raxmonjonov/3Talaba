@@ -2,7 +2,11 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { db } from "@/lib/db";
-import { isPostgresConfigured } from "@/lib/env";
+import {
+  assertLocalFileStoreAllowed,
+  isLocalFileStoreAllowed,
+  isPostgresConfigured,
+} from "@/lib/env";
 import { activateUserProSubscription, setUserPlanAndRoleByAdmin } from "@/lib/auth/session";
 import {
   getOrderAmountUzs,
@@ -143,6 +147,8 @@ function mapRawOrder(r: RawDbOrderRow): PaymentOrderRecord {
 }
 
 async function readFallbackOrders(): Promise<PaymentOrderRecord[]> {
+  // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
+  if (!isLocalFileStoreAllowed()) return [];
   try {
     const raw = await readFile(path.join(process.cwd(), "data", "orders.json"), "utf8");
     const parsed = JSON.parse(raw);
@@ -153,6 +159,7 @@ async function readFallbackOrders(): Promise<PaymentOrderRecord[]> {
 }
 
 async function writeFallbackOrders(orders: PaymentOrderRecord[]): Promise<void> {
+  assertLocalFileStoreAllowed("orders");
   const dir = path.join(process.cwd(), "data");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "orders.json"), JSON.stringify(orders, null, 2), "utf8");

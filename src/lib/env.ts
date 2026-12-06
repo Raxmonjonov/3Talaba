@@ -17,6 +17,23 @@ export function isServerlessRuntime(): boolean {
   );
 }
 
+/**
+ * data/*.json zaxira ombori faqat lokal ishlab chiqish va testlar uchun.
+ * Production yoki serverless muhitda foydalanuvchi ma'lumotlari faylga yozilmaydi:
+ * ular faqat DATABASE_URL orqali ulangan PostgreSQL'da saqlanadi.
+ */
+export function isLocalFileStoreAllowed(): boolean {
+  return !isProduction() && !isServerlessRuntime();
+}
+
+export function assertLocalFileStoreAllowed(storeName: string): void {
+  if (!isLocalFileStoreAllowed()) {
+    throw new Error(
+      `[CONFIG] DATABASE_URL sozlanmagan: "${storeName}" ma'lumotlarini faylga yozish production muhitida taqiqlangan. PostgreSQL ulanishini DATABASE_URL muhit o'zgaruvchisi orqali bering.`,
+    );
+  }
+}
+
 export function getAppUrl(): string {
   return (
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||

@@ -55,7 +55,16 @@ export async function POST(req: Request) {
     );
   }
 
-  const result = await registerUserAccount(parsed.data);
+  let result: Awaited<ReturnType<typeof registerUserAccount>>;
+  try {
+    result = await registerUserAccount(parsed.data);
+  } catch (err) {
+    console.error("[auth] register failed:", err);
+    return NextResponse.json(
+      { error: "Ro'yxatdan o'tish vaqtincha ishlamayapti. Birozdan so'ng qayta urinib ko'ring." },
+      { status: 503 },
+    );
+  }
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 409 });
   }

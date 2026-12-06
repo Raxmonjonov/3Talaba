@@ -1,7 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import nodemailer from "nodemailer";
-import { DEFAULT_COMPANY_EMAIL, getAppUrl, getSupportEmail } from "@/lib/env";
+import {
+  DEFAULT_COMPANY_EMAIL,
+  getAppUrl,
+  getSupportEmail,
+  isLocalFileStoreAllowed,
+} from "@/lib/env";
 
 export interface LessonStartedEmailPayload {
   toEmail: string;
@@ -32,6 +37,8 @@ function esc(raw: string | number | null | undefined): string {
 }
 
 async function appendOutboxLog(entry: OutboxEmailEntry): Promise<void> {
+  // Productionda xat mazmuni (foydalanuvchi email/ismi) diskka yozilmaydi
+  if (!isLocalFileStoreAllowed()) return;
   try {
     const dir = path.join(process.cwd(), "data");
     const filePath = path.join(dir, "outbox-emails.json");

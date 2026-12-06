@@ -10,7 +10,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { getAdminEmails, isPostgresConfigured, isProduction } from "@/lib/env";
+import {
+  assertLocalFileStoreAllowed,
+  getAdminEmails,
+  isLocalFileStoreAllowed,
+  isPostgresConfigured,
+  isProduction,
+} from "@/lib/env";
 import type { BillingCycle, PaidPlanTier, SubscriptionTier } from "@/lib/billing/plans";
 import { getCycleDurationDays } from "@/lib/billing/plans";
 
@@ -323,6 +329,8 @@ export function getSessionCookieOptions() {
 // ── User Persistence (PostgreSQL Primary + Local JSON Fallback) ──
 
 async function readFallbackUsers(): Promise<StoredFallbackUser[]> {
+  // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
+  if (!isLocalFileStoreAllowed()) return [];
   try {
     const filePath = path.join(process.cwd(), "data", "users.json");
     const raw = await readFile(filePath, "utf8");
@@ -334,6 +342,7 @@ async function readFallbackUsers(): Promise<StoredFallbackUser[]> {
 }
 
 async function writeFallbackUsers(users: StoredFallbackUser[]): Promise<void> {
+  assertLocalFileStoreAllowed("users");
   const dir = path.join(process.cwd(), "data");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "users.json"), JSON.stringify(users, null, 2), "utf8");
@@ -406,11 +415,8 @@ export async function registerUserAccount(params: {
     createdAt: new Date().toISOString(),
   };
   users.push(newUser);
-  try {
-    await writeFallbackUsers(users);
-  } catch {
-    // ignore read-only fs
-  }
+  // Xatoni yutmaymiz: saqlanmagan foydalanuvchiga "muvaffaqiyatli" javob qaytmasligi kerak
+  await writeFallbackUsers(users);
 
   return {
     ok: true,
@@ -645,6 +651,8 @@ export async function listAllUsersForAdmin(): Promise<FullUserProfile[]> {
 // ── Password Reset Flow ──
 
 async function readFallbackResetTokens(): Promise<StoredResetToken[]> {
+  // Productionda fayldan o'qilmaydi: ma'lumot faqat PostgreSQL'da
+  if (!isLocalFileStoreAllowed()) return [];
   try {
     const raw = await readFile(path.join(process.cwd(), "data", "reset-tokens.json"), "utf8");
     const parsed = JSON.parse(raw);
@@ -655,6 +663,7 @@ async function readFallbackResetTokens(): Promise<StoredResetToken[]> {
 }
 
 async function writeFallbackResetTokens(list: StoredResetToken[]): Promise<void> {
+  assertLocalFileStoreAllowed("reset-tokens");
   const dir = path.join(process.cwd(), "data");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "reset-tokens.json"), JSON.stringify(list, null, 2), "utf8");
