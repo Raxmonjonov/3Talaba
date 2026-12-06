@@ -39,6 +39,7 @@ import { StepUniversitySelect } from "./steps/StepUniversitySelect";
 import { StepGradeSelect } from "./steps/StepGradeSelect";
 import { StepDirectionIdentify } from "./steps/StepDirectionIdentify";
 import { FullscreenAiLesson } from "./steps/FullscreenAiLesson";
+import { UpgradePaywall } from "@/components/billing/UpgradePaywall";
 import {
   StepSubmitApplication,
   type SubmittedApplicationInfo,
@@ -314,41 +315,15 @@ export function AdmissionFlowApp({
             </div>
 
             {requiresProUpgrade ? (
-              <div className="space-y-5 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#c6f432]/60 bg-[#c6f432]/20 text-[#c6f432]">
-                  <Sparkles className="h-8 w-8" />
-                </div>
-
-                <div className="space-y-2">
-                  <span className="inline-block rounded-full border border-[#c6f432]/40 bg-[#c6f432]/15 px-3 py-1 font-mono text-[11px] font-bold text-[#c6f432]">
-                    5 TA BEPUL DARS YAKUNLANDI · {lockedEnrollment.currentDayNumber}-DARS
-                  </span>
-                  <h2 className="text-2xl font-black text-white sm:text-3xl">
-                    Barcha darslarni ochish uchun Pro ($5/oy) yoki Max ($960/yil) tarifini tanlang
-                  </h2>
-                  <p className="mx-auto max-w-lg text-sm leading-relaxed text-zinc-300">
-                    Bepul tarifda faqat 5 ta dars mavjud. Barcha darslar va funksiyalar uchun{" "}
-                    <strong className="text-white">Pro ($5/oy)</strong>, cheksiz to&apos;liq AI
-                    suhbati uchun esa <strong className="text-[#c6f432]">Max ($960/yil)</strong>{" "}
-                    tarifiga o&apos;ting.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <Link
-                    href="/tolov?plan=PRO"
-                    className="glass-card inline-flex items-center gap-2 rounded-2xl border-[#c6f432]/50 px-6 py-4 text-sm font-extrabold text-white hover:text-[#c6f432]"
-                  >
-                    <span>Pro ($5 / oy)</span>
-                  </Link>
-                  <Link
-                    href="/tolov?plan=MAX&cycle=yearly"
-                    className="btn-neon inline-flex items-center gap-2 rounded-2xl px-7 py-4 text-sm font-extrabold"
-                  >
-                    <span>Max — To&apos;liq AI ($960 / yil)</span>
-                  </Link>
-                </div>
-              </div>
+              <UpgradePaywall
+                studentName={user.name}
+                progress={{
+                  currentDayNumber: lockedEnrollment.currentDayNumber,
+                  questionsAsked: lockedEnrollment.questionsAsked,
+                  completedTasks: lockedEnrollment.completedTasks,
+                  universityName: selectedUniversity.name,
+                }}
+              />
             ) : isLessonOpenLive ? (
               <div className="space-y-5">
                 <div className="glass-card-selected space-y-2 rounded-2xl p-5">

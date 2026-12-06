@@ -22,6 +22,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import type { EvaluatedEnrollmentStatus } from "@/lib/applications/store";
 import { DIRECTION_TRACKS, getCountryProfile } from "@/lib/data/methodology";
 import { CampusFooter, CampusNavbar, DynamicAmbientBackground } from "@/components/layout/CampusChrome";
+import { UpgradePaywall } from "@/components/billing/UpgradePaywall";
 
 interface StudentCabinetViewProps {
   user: SessionUser;
@@ -216,36 +217,17 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
 
                 {/* PRO / MAX UPGRADE GATE OR DAILY LESSON SCHEDULE */}
                 {requiresPro ? (
-                  <div className="glass-card-selected flex flex-col items-start justify-between gap-4 rounded-2xl p-6 sm:flex-row sm:items-center">
-                    <div className="space-y-1.5">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black uppercase text-[#c6f432]">
-                        <Crown className="h-4 w-4" />
-                        5 TA BEPUL DARS YAKUNLANDI · {enrollment.currentDayNumber}-DARS
-                      </span>
-                      <h3 className="text-lg font-black text-white sm:text-xl">
-                        Barcha darslarni ochish uchun Pro ($5) yoki Max ($960/yil) ni yoqing
-                      </h3>
-                      <p className="text-xs leading-relaxed text-zinc-300">
-                        Pro ($5/oy) — barcha darslar va standart AI; Max ($960/yil) — barcha
-                        darslar va cheklovsiz 100% AI ustoz.
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <Link
-                        href="/tolov?plan=PRO"
-                        className="glass-card inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-5 py-3 text-xs font-extrabold text-white hover:text-[#c6f432]"
-                      >
-                        <span>Pro ($5)</span>
-                      </Link>
-                      <Link
-                        href="/tolov?plan=MAX&cycle=yearly"
-                        className="btn-neon inline-flex shrink-0 items-center gap-2 rounded-2xl px-5 py-3 text-xs font-extrabold"
-                      >
-                        <span>Max ($960 / yil)</span>
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </div>
+                  <div className="glass-card-selected rounded-2xl p-5 sm:p-6">
+                    <UpgradePaywall
+                      variant="compact"
+                      studentName={user.name}
+                      progress={{
+                        currentDayNumber: enrollment.currentDayNumber,
+                        questionsAsked: enrollment.questionsAsked,
+                        completedTasks,
+                        universityName: enrollment.universityName,
+                      }}
+                    />
                   </div>
                 ) : isOpenLive ? (
                   <div className="glass-card-selected flex flex-col items-start justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center">
