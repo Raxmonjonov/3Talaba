@@ -20,6 +20,11 @@ import {
 } from "@/lib/env";
 import type { BillingCycle, PaidPlanTier, SubscriptionTier } from "@/lib/billing/plans";
 import { getCycleDurationDays } from "@/lib/billing/plans";
+import {
+  computeNextSubscription,
+  isDueForRenewalReminder,
+  RENEWAL_REMINDER_DAYS,
+} from "@/lib/billing/subscription";
 
 export const SESSION_COOKIE_NAME = "flux_session";
 const LEGACY_SESSION_COOKIE_NAME = "3talab_session";
@@ -57,6 +62,7 @@ interface StoredFallbackUser {
   plan?: SubscriptionTier;
   billingCycle?: BillingCycle | null;
   proExpiresAt?: string | null;
+  renewalReminderFor?: string | null;
   createdAt: string;
 }
 
@@ -86,6 +92,9 @@ export async function ensureAuthExtraTables(): Promise<void> {
     );
     await db.$executeRawUnsafe(
       `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "proExpiresAt" TIMESTAMP(3);`,
+    );
+    await db.$executeRawUnsafe(
+      `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "renewalReminderFor" TIMESTAMP(3);`,
     );
     await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS "PasswordResetToken" (
@@ -494,16 +503,14 @@ export async function activateUserProSubscription(params: {
   billingCycle: BillingCycle;
   plan?: PaidPlanTier;
 }): Promise<FullUserProfile | null> {
-  const targetPlan: PaidPlanTier = params.plan === "MAX" ? "MAX" : "PRO";
-  const days = getCycleDurationDays(params.billingCycle);
   const existing = await getUserProfileById(params.userId);
-  const nowMs = Date.now();
-  const currentExpMs =
-    existing?.plan === targetPlan && existing?.proExpiresAt
-      ? new Date(existing.proExpiresAt).getTime()
-      : 0;
-  const baseMs = currentExpMs > nowMs ? currentExpMs : nowMs;
-  const nextExpiresAt = new Date(baseMs + days * 24 * 60 * 60 * 1000);
+  // Qolgan muddat kuymaydi: uzaytirishda ham, PRO → MAX o'tishda ham o'tkaziladi
+  const { plan: targetPlan, expiresAt: nextExpiresAt } = computeNextSubscription({
+    currentPlan: existing?.plan,
+    currentExpiresAt: existing?.proExpiresAt,
+    purchasedPlan: params.plan === "MAX" ? "MAX" : "PRO",
+    purchasedDays: getCycleDurationDays(params.billingCycle),
+  });
 
   if (isPostgresConfigured()) {
     try {
@@ -538,6 +545,111 @@ export async function activateUserProSubscription(params: {
     }
   }
   return getUserProfileById(params.userId);
+}
+
+// ── Renewal reminders ──
+
+export interface RenewalReminderTarget {
+  id: string;
+  name: string;
+  email: string;
+  plan: PaidPlanTier;
+  proExpiresAt: string;
+}
+
+/**
+ * Eslatma kerak bo'lgan foydalanuvchilarni yuborishdan OLDIN "yuborildi" deb belgilab oladi.
+ * Shunda bir vaqtda ishlagan ikki cron so'rovi bitta odamga ikki marta xat jo'natmaydi.
+ * Yuborish muvaffaqiyatsiz bo'lsa releaseRenewalReminder belgini qaytarib oladi.
+ */
+export async function claimDueRenewalReminders(
+  limit = 50,
+  nowMs: number = Date.now(),
+): Promise<RenewalReminderTarget[]> {
+  if (isPostgresConfigured()) {
+    try {
+      await ensureAuthExtraTables();
+      const now = new Date(nowMs);
+      const windowEnd = new Date(nowMs + RENEWAL_REMINDER_DAYS * 24 * 60 * 60 * 1000);
+      const rows = await db.$queryRaw<
+        Array<{ id: string; name: string | null; email: string; plan: string; proExpiresAt: Date }>
+      >`
+        UPDATE "User"
+        SET "renewalReminderFor" = "proExpiresAt"
+        WHERE "id" IN (
+          SELECT "id" FROM "User"
+          WHERE "plan"::text IN ('PRO', 'MAX')
+            AND "proExpiresAt" > ${now}
+            AND "proExpiresAt" <= ${windowEnd}
+            AND ("renewalReminderFor" IS NULL OR "renewalReminderFor" <> "proExpiresAt")
+          LIMIT ${limit}
+          FOR UPDATE SKIP LOCKED
+        )
+        RETURNING "id", "name", "email", "plan"::text AS "plan", "proExpiresAt"
+      `;
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name ?? "O'quvchi",
+        email: r.email,
+        plan: r.plan === "MAX" ? "MAX" : "PRO",
+        proExpiresAt: new Date(r.proExpiresAt).toISOString(),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  const users = await readFallbackUsers();
+  const claimed: RenewalReminderTarget[] = [];
+  for (const u of users) {
+    if (claimed.length >= limit) break;
+    if (
+      !isDueForRenewalReminder({
+        storedPlan: u.plan,
+        proExpiresAt: u.proExpiresAt,
+        renewalReminderFor: u.renewalReminderFor,
+        nowMs,
+      })
+    ) {
+      continue;
+    }
+    u.renewalReminderFor = u.proExpiresAt!;
+    claimed.push({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      plan: u.plan === "MAX" ? "MAX" : "PRO",
+      proExpiresAt: u.proExpiresAt!,
+    });
+  }
+  if (claimed.length > 0) {
+    try {
+      await writeFallbackUsers(users);
+    } catch {
+      return [];
+    }
+  }
+  return claimed;
+}
+
+export async function releaseRenewalReminder(userId: string): Promise<void> {
+  if (isPostgresConfigured()) {
+    try {
+      await db.$executeRaw`UPDATE "User" SET "renewalReminderFor" = NULL WHERE "id" = ${userId}`;
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  const users = await readFallbackUsers();
+  const found = users.find((u) => u.id === userId);
+  if (!found) return;
+  found.renewalReminderFor = null;
+  try {
+    await writeFallbackUsers(users);
+  } catch {
+    // ignore
+  }
 }
 
 export async function setUserPlanAndRoleByAdmin(params: {

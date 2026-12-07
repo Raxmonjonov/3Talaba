@@ -9,7 +9,9 @@ import { PATCH as adminPatch } from "@/app/api/admin/route";
 import { GET as cronGet } from "@/app/api/cron/lesson-notifications/route";
 import { POST as ttsPost } from "@/app/api/tts/route";
 import { POST as voiceTurnPost } from "@/app/api/ai/voice-turn/route";
+import { dispatchRenewalReminders } from "@/lib/billing/renewal-reminders";
 import {
+  activateUserProSubscription,
   createSessionToken,
   getUserProfileById,
   isEmailConfiguredAdmin,
@@ -613,7 +615,42 @@ describe("API Security Guards (Rate Limiting, AI Auth & Cron Secret)", () => {
     expect(maxRes.status).toBe(200);
     expect((await getUserProfileById(studentB.user.id))?.plan).toBe("MAX");
 
+    // Faol MAX egasidan PRO uchun pul olinmaydi (aks holda MAX'dan PRO'ga tushib qolardi)
+    const redundantProRes = await checkoutPost(
+      new Request("http://localhost:3000/api/payments/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieB },
+        body: JSON.stringify({
+          plan: "PRO",
+          billingCycle: "monthly",
+          provider: "click_qr",
+          paymentNumber: "998877665",
+          receiptImageDataUrl: validDummyImgPro,
+        }),
+      }),
+    );
+    expect(redundantProRes.status).toBe(409);
+    expect((await getUserProfileById(studentB.user.id))?.plan).toBe("MAX");
+
     fetchSpy.mockRestore();
     process.env.GEMINI_API_KEY = prevGeminiKey;
+  });
+
+  it("sends a renewal reminder once per expiry date", async () => {
+    const reg = await registerUserAccount({
+      name: "Eslatma O'quvchi",
+      email: `renew-${Date.now()}@flux.uz`,
+      password: "Password123!",
+    });
+    expect(reg.ok).toBe(true);
+    if (!reg.ok) return;
+
+    const profile = await activateUserProSubscription({ userId: reg.user.id, billingCycle: "monthly" });
+    const expMs = new Date(profile!.proExpiresAt!).getTime();
+    const twoDaysBefore = expMs - 2 * 24 * 60 * 60 * 1000;
+
+    expect(await dispatchRenewalReminders(twoDaysBefore)).toBeGreaterThanOrEqual(1);
+    // Xuddi shu muddat uchun qayta yuborilmaydi
+    expect(await dispatchRenewalReminders(twoDaysBefore + 60_000)).toBe(0);
   });
 });

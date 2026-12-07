@@ -159,6 +159,8 @@ GET /api/cron/lesson-notifications
 Authorization: Bearer <CRON_SECRET>
 ```
 
+Shu so'rov obunasi 3 kun ichida tugaydigan foydalanuvchilarga bir martalik "obunani uzaytiring" email eslatmasini ham yuboradi (har bir tugash sanasi uchun bir marta). Kabinetda esa tugashiga 7 kun qolganda va tugagandan keyin banner chiqadi.
+
 ## Deploy (Netlify)
 
 1. Repozitoriyni Netlify'ga ulang. `netlify.toml` allaqachon sozlangan: Node 22, `npm run build`, Next.js plugin.

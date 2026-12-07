@@ -15,6 +15,7 @@ import {
   QR_PAYMENT_METHODS,
 } from "@/lib/billing/plans";
 import { verifyPaymentReceiptHidden } from "@/lib/billing/receipt-verifier";
+import { isRedundantDowngradePurchase } from "@/lib/billing/subscription";
 import { sendAdminOrderAlertEmail } from "@/lib/email/mailer";
 import {
   getAppUrl,
@@ -112,6 +113,17 @@ export async function POST(req: Request) {
     customerPhone,
     receiptImageDataUrl,
   } = parsed.data;
+  // Faol MAX egasi PRO uchun pul to'lamasin: MAX'da hamma narsa bor, uni yangilash kerak
+  if (isRedundantDowngradePurchase(user.plan, plan)) {
+    return NextResponse.json(
+      {
+        error:
+          "Sizda MAX tarifi faol, u PRO imkoniyatlarining barchasini o'z ichiga oladi. Muddatni uzaytirish uchun MAX tarifini tanlang.",
+      },
+      { status: 409 },
+    );
+  }
+
   // MAX faqat yillik sotiladi: oylik so'rov kelsa ham 365 kunlik obuna sifatida rasmiylashtiriladi
   const billingCycle = normalizeBillingCycle(plan, requestedCycle);
   const appUrl = getAppUrl();

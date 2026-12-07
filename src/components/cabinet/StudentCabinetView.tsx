@@ -23,6 +23,7 @@ import type { EvaluatedEnrollmentStatus } from "@/lib/applications/store";
 import { DIRECTION_TRACKS, getCountryProfile } from "@/lib/data/methodology";
 import { CampusFooter, CampusNavbar, DynamicAmbientBackground } from "@/components/layout/CampusChrome";
 import { UpgradePaywall } from "@/components/billing/UpgradePaywall";
+import { getSubscriptionState } from "@/lib/billing/subscription";
 
 interface StudentCabinetViewProps {
   user: SessionUser;
@@ -92,6 +93,7 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
     enrollment && !requiresPro ? nowMs >= liveStartMs && nowMs < liveEndMs : false;
   const msUntilOpen = enrollment && !isOpenLive ? Math.max(0, liveStartMs - nowMs) : 0;
   const msRemainingInLesson = enrollment && isOpenLive ? Math.max(0, liveEndMs - nowMs) : 0;
+  const subscription = getSubscriptionState(user.plan, user.proExpiresAt, nowMs);
 
   return (
     <div className="relative flex min-h-screen flex-col justify-between overflow-x-hidden">
@@ -139,6 +141,53 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
             </span>
           </div>
         </div>
+
+        {subscription.kind === "expiring" && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-400/10 px-5 py-4"
+          >
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-amber-100">
+              <CalendarClock className="h-5 w-5 shrink-0 text-amber-300" />
+              <span>
+                {subscription.plan} obunangiz{" "}
+                {subscription.daysLeft === 0
+                  ? "bugun tugaydi"
+                  : `${subscription.daysLeft} kundan keyin tugaydi`}
+                . Hozir uzaytirsangiz, qolgan kunlar yo&apos;qolmaydi.
+              </span>
+            </div>
+            <Link
+              href={subscription.plan === "MAX" ? "/tolov?plan=MAX" : "/tolov"}
+              className="btn-neon inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-mono text-xs font-extrabold"
+            >
+              <span>Obunani uzaytirish</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+
+        {subscription.kind === "expired" && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/50 bg-rose-400/10 px-5 py-4"
+          >
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-rose-100">
+              <Lock className="h-5 w-5 shrink-0 text-rose-300" />
+              <span>
+                Obunangiz {new Date(subscription.expiredAt).toLocaleDateString("uz-UZ")} kuni
+                tugagan. Darslarni davom ettirish uchun obunani qayta faollashtiring.
+              </span>
+            </div>
+            <Link
+              href="/tolov"
+              className="btn-neon inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-mono text-xs font-extrabold"
+            >
+              <span>Qayta faollashtirish</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
 
         {!enrollment ? (
           <section className="glass-panel rounded-[1.75rem] p-8 text-center sm:p-12">

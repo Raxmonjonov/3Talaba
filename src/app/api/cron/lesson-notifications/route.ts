@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { dispatchDueLessonStartEmails } from "@/lib/applications/store";
+import { dispatchRenewalReminders } from "@/lib/billing/renewal-reminders";
 import { isProduction } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +30,11 @@ export async function GET(req: Request) {
   }
 
   const sentCount = await dispatchDueLessonStartEmails();
+  const renewalRemindersSent = await dispatchRenewalReminders();
   return NextResponse.json({
     ok: true,
     sentCount,
+    renewalRemindersSent,
     checkedAt: new Date().toISOString(),
   });
 }

@@ -205,6 +205,57 @@ export async function sendLessonStartedEmail(
   });
 }
 
+export async function sendSubscriptionRenewalEmail(params: {
+  toEmail: string;
+  studentName: string;
+  plan: "PRO" | "MAX";
+  expiresAt: string;
+}): Promise<{ ok: boolean; transport: "smtp" | "resend" | "outbox-log" }> {
+  const renewUrl = `${getAppUrl()}/tolov${params.plan === "MAX" ? "?plan=MAX" : ""}`;
+  const dateLabel = new Date(params.expiresAt).toLocaleDateString("uz-UZ", {
+    timeZone: "Asia/Tashkent",
+  });
+  const subject = `${params.plan} obunangiz ${dateLabel} kuni tugaydi · Flux`;
+
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;background:#0b0b0c;color:#ffffff;padding:32px;border-radius:20px;max-width:560px;margin:0 auto;border:1px solid rgba(198,244,50,0.35);">
+      <div style="display:inline-block;background:rgba(198,244,50,0.15);color:#c6f432;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.06em;">
+        FLUX CAMPUS · OBUNA
+      </div>
+      <h1 style="margin:18px 0 10px;font-size:22px;color:#ffffff;">
+        Salom, ${esc(params.studentName)}!
+      </h1>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#d4d4d8;">
+        <strong>${params.plan}</strong> obunangiz <strong>${esc(dateLabel)}</strong> kuni tugaydi.
+        Shundan keyin darslar va AI ustoz bepul tarif cheklovlariga qaytadi.
+        Hozir uzaytirsangiz, qolgan kunlaringiz yo'qolmaydi: yangi muddat ularning ustiga qo'shiladi.
+      </p>
+      <a href="${renewUrl}" style="display:inline-block;background:#c6f432;color:#0b0b0c;text-decoration:none;font-weight:800;font-size:15px;padding:14px 26px;border-radius:12px;">
+        Obunani uzaytirish →
+      </a>
+      <p style="margin:20px 0 0;font-size:12px;color:#a1a1aa;">
+        Savollar bo'lsa: ${DEFAULT_COMPANY_EMAIL}
+      </p>
+    </div>
+  `;
+
+  const text = [
+    `Salom, ${params.studentName}!`,
+    `${params.plan} obunangiz ${dateLabel} kuni tugaydi.`,
+    `Hozir uzaytirsangiz, qolgan kunlaringiz yo'qolmaydi.`,
+    `Uzaytirish: ${renewUrl}`,
+    `Aloqa: ${DEFAULT_COMPANY_EMAIL}`,
+  ].join("\n");
+
+  return sendRawMail({
+    toEmail: params.toEmail,
+    subject,
+    html,
+    text,
+    meta: { type: "subscription-renewal", plan: params.plan },
+  });
+}
+
 export async function sendPasswordResetEmail(params: {
   toEmail: string;
   studentName: string;

@@ -27,6 +27,7 @@ model User {
   plan         SubscriptionPlan @default(FREE)
   billingCycle String?
   proExpiresAt DateTime?
+  renewalReminderFor DateTime?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
