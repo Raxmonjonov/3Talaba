@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/auth/admin";
 import {
+  getUserProfileById,
   listAllUsersForAdmin,
   setUserPlanAndRoleByAdmin,
 } from "@/lib/auth/session";
+import { sendOrderDecisionEmail } from "@/lib/email/mailer";
 import { listAllEnrollmentsForAdmin } from "@/lib/applications/store";
 import {
   cancelOrRefundOrder,
@@ -108,10 +110,22 @@ export async function PATCH(req: Request) {
     if (!order) {
       return NextResponse.json({ error: "Buyurtma topilmadi" }, { status: 404 });
     }
+    // Foydalanuvchi chek yuborib kutib turibdi: tasdiqlanganini darhol xabar qilamiz
+    if (current && current.status !== "PAID" && order.status === "PAID") {
+      const profile = await getUserProfileById(order.userId);
+      await sendOrderDecisionEmail({
+        toEmail: order.userEmail,
+        studentName: order.userName,
+        plan: profile?.plan ?? order.plan,
+        approved: true,
+        expiresAt: profile?.proExpiresAt,
+      }).catch(() => {});
+    }
     return NextResponse.json({ ok: true, order });
   }
 
   if (data.action === "cancel_order") {
+    const before = await getPaymentOrderById(data.orderId);
     const order = await cancelOrRefundOrder({
       orderId: data.orderId,
       reason: 5,
@@ -119,6 +133,15 @@ export async function PATCH(req: Request) {
     });
     if (!order) {
       return NextResponse.json({ error: "Buyurtma topilmadi" }, { status: 404 });
+    }
+    // Tekshiruvdagi chek rad etildi: foydalanuvchi nima qilishini bilishi kerak
+    if (before?.status === "PENDING_APPROVAL" && order.status === "CANCELLED") {
+      await sendOrderDecisionEmail({
+        toEmail: order.userEmail,
+        studentName: order.userName,
+        plan: order.plan,
+        approved: false,
+      }).catch(() => {});
     }
     return NextResponse.json({ ok: true, order });
   }

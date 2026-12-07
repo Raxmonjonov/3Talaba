@@ -653,4 +653,64 @@ describe("API Security Guards (Rate Limiting, AI Auth & Cron Secret)", () => {
     // Xuddi shu muddat uchun qayta yuborilmaydi
     expect(await dispatchRenewalReminders(twoDaysBefore + 60_000)).toBe(0);
   });
+
+  it("emails the student when an admin approves or rejects a pending receipt", async () => {
+    const stamp = Date.now();
+    const adminEmail = `admin-${stamp}@flux.uz`;
+    process.env.ADMIN_EMAILS = adminEmail;
+    const admin = await registerUserAccount({ name: "Admin", email: adminEmail, password: "Password123!" });
+    const student = await registerUserAccount({
+      name: "Kutayotgan O'quvchi",
+      email: `pending-${stamp}@flux.uz`,
+      password: "Password123!",
+    });
+    expect(admin.ok && student.ok).toBe(true);
+    if (!admin.ok || !student.ok) return;
+    const adminCookie = `${SESSION_COOKIE_NAME}=${createSessionToken(admin.user)}`;
+
+    const newPending = () =>
+      createPaymentOrder({
+        userId: student.user.id,
+        userEmail: student.user.email,
+        userName: student.user.name,
+        plan: "PRO",
+        billingCycle: "monthly",
+        provider: "click_qr",
+        status: "PENDING_APPROVAL",
+        paymentNumber: `${stamp}`,
+      });
+    const patch = (body: unknown) =>
+      adminPatch(
+        new Request("http://localhost:3000/api/admin", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: adminCookie },
+          body: JSON.stringify(body),
+        }),
+      );
+
+    const rejected = await newPending();
+    expect((await patch({ action: "cancel_order", orderId: rejected.id })).status).toBe(200);
+
+    const approved = await newPending();
+    expect((await patch({ action: "approve_order", orderId: approved.id })).status).toBe(200);
+    expect((await getUserProfileById(student.user.id))?.plan).toBe("PRO");
+
+    const outbox = JSON.parse(
+      await readFile(path.join(dataDir, "outbox-emails.json"), "utf8"),
+    ) as Array<{ toEmail: string; meta?: { type?: string } }>;
+    const typesForStudent = outbox
+      .filter((e) => e.toEmail === student.user.email)
+      .map((e) => e.meta?.type);
+    expect(typesForStudent).toContain("order-rejected");
+    expect(typesForStudent).toContain("order-approved");
+
+    // Allaqachon to'langan buyurtmani qayta tasdiqlash ikkinchi xat yubormaydi
+    await patch({ action: "approve_order", orderId: approved.id });
+    const outboxAfter = JSON.parse(
+      await readFile(path.join(dataDir, "outbox-emails.json"), "utf8"),
+    ) as Array<{ toEmail: string; meta?: { type?: string } }>;
+    expect(
+      outboxAfter.filter((e) => e.toEmail === student.user.email && e.meta?.type === "order-approved"),
+    ).toHaveLength(1);
+  });
 });

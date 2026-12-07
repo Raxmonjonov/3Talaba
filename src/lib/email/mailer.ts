@@ -256,6 +256,69 @@ export async function sendSubscriptionRenewalEmail(params: {
   });
 }
 
+/** Admin chekni ko'rib chiqqach foydalanuvchiga natijani xabar qiladi. */
+export async function sendOrderDecisionEmail(params: {
+  toEmail: string;
+  studentName: string;
+  plan: string;
+  approved: boolean;
+  expiresAt?: string | null;
+}): Promise<{ ok: boolean; transport: "smtp" | "resend" | "outbox-log" }> {
+  const appUrl = getAppUrl();
+  const supportEmail = getSupportEmail();
+  const planLabel = params.plan === "MAX" ? "MAX" : "PRO";
+  const dateLabel = params.expiresAt
+    ? new Date(params.expiresAt).toLocaleDateString("uz-UZ", { timeZone: "Asia/Tashkent" })
+    : null;
+
+  const subject = params.approved
+    ? `To'lovingiz tasdiqlandi: ${planLabel} faol · Flux`
+    : "To'lovingiz tasdiqlanmadi · Flux";
+  const heading = params.approved
+    ? `${planLabel} obunangiz faollashtirildi!`
+    : "To'lov chekingiz tasdiqlanmadi";
+  const body = params.approved
+    ? `To'lovingiz tekshirildi va tasdiqlandi. Endi barcha darslar va AI ustoz ${planLabel} tarifi bo'yicha ochiq${
+        dateLabel ? ` (${esc(dateLabel)} gacha)` : ""
+      }.`
+    : `Yuborgan chekingiz bo'yicha to'lovni tasdiqlay olmadik: summa, to'lov raqami yoki chek rasmi mos kelmadi. Agar pul yechilgan bo'lsa, chek bilan ${esc(supportEmail)} manziliga yozing, yoki to'lovni qaytadan yuboring.`;
+  const ctaUrl = params.approved ? `${appUrl}/kabinet` : `${appUrl}/tolov${planLabel === "MAX" ? "?plan=MAX" : ""}`;
+  const ctaLabel = params.approved ? "Kabinetga o'tish →" : "To'lovni qayta yuborish →";
+
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;background:#0b0b0c;color:#ffffff;padding:32px;border-radius:20px;max-width:560px;margin:0 auto;border:1px solid rgba(198,244,50,0.35);">
+      <div style="display:inline-block;background:rgba(198,244,50,0.15);color:#c6f432;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.06em;">
+        FLUX CAMPUS · TO'LOV
+      </div>
+      <h1 style="margin:18px 0 10px;font-size:22px;color:#ffffff;">
+        Salom, ${esc(params.studentName)}! ${heading}
+      </h1>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#d4d4d8;">${body}</p>
+      <a href="${ctaUrl}" style="display:inline-block;background:#c6f432;color:#0b0b0c;text-decoration:none;font-weight:800;font-size:15px;padding:14px 26px;border-radius:12px;">
+        ${ctaLabel}
+      </a>
+      <p style="margin:20px 0 0;font-size:12px;color:#a1a1aa;">
+        Savollar bo'lsa: ${DEFAULT_COMPANY_EMAIL}
+      </p>
+    </div>
+  `;
+
+  const text = [
+    `Salom, ${params.studentName}!`,
+    heading,
+    body.replace(/&amp;/g, "&"),
+    `${ctaLabel.replace(" →", "")}: ${ctaUrl}`,
+  ].join("\n");
+
+  return sendRawMail({
+    toEmail: params.toEmail,
+    subject,
+    html,
+    text,
+    meta: { type: params.approved ? "order-approved" : "order-rejected", plan: planLabel },
+  });
+}
+
 export async function sendPasswordResetEmail(params: {
   toEmail: string;
   studentName: string;

@@ -28,6 +28,8 @@ import { getSubscriptionState } from "@/lib/billing/subscription";
 interface StudentCabinetViewProps {
   user: SessionUser;
   status: EvaluatedEnrollmentStatus | null;
+  /** Admin tekshiruvidagi to'lov cheki bo'lsa, uning tarifi */
+  pendingPaymentPlan?: string | null;
 }
 
 function formatCountdown(ms: number): string {
@@ -39,7 +41,7 @@ function formatCountdown(ms: number): string {
   return `${pad(h)}:${pad(m)}:${pad(s)}`;
 }
 
-export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
+export function StudentCabinetView({ user, status, pendingPaymentPlan }: StudentCabinetViewProps) {
   const router = useRouter();
   const enrollment = status?.enrollment ?? null;
 
@@ -141,6 +143,20 @@ export function StudentCabinetView({ user, status }: StudentCabinetViewProps) {
             </span>
           </div>
         </div>
+
+        {pendingPaymentPlan && (
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-2xl border border-sky-400/50 bg-sky-400/10 px-5 py-4 text-sm font-semibold text-sky-100"
+          >
+            <Clock className="h-5 w-5 shrink-0 text-sky-300" />
+            <span>
+              {pendingPaymentPlan === "MAX" ? "MAX" : "PRO"} uchun yuborgan to&apos;lov chekingiz
+              tekshirilmoqda. Natija {user.email} manziliga yuboriladi, tasdiqlangach obuna
+              avtomatik yonadi.
+            </span>
+          </div>
+        )}
 
         {subscription.kind === "expiring" && (
           <div

@@ -6,6 +6,7 @@ import {
   getSingleUserEnrollment,
 } from "@/lib/applications/store";
 import { StudentCabinetView } from "@/components/cabinet/StudentCabinetView";
+import { listUserPaymentOrders } from "@/lib/billing/orders";
 
 export const dynamic = "force-dynamic";
 
@@ -21,5 +22,14 @@ export default async function KabinetPage() {
     ? evaluateEnrollmentStatus(enrollment, user.plan ?? "FREE")
     : null;
 
-  return <StudentCabinetView user={user} status={status} />;
+  const orders = await listUserPaymentOrders(user.id);
+  const pendingOrder = orders.find((o) => o.status === "PENDING_APPROVAL");
+
+  return (
+    <StudentCabinetView
+      user={user}
+      status={status}
+      pendingPaymentPlan={pendingOrder ? pendingOrder.plan : null}
+    />
+  );
 }
