@@ -29,6 +29,7 @@ import {
   type BillingCycle,
   type PaidPlanTier,
 } from "@/lib/billing/plans";
+import { getSubscriptionState } from "@/lib/billing/subscription";
 import { CampusFooter, CampusNavbar, DynamicAmbientBackground } from "@/components/layout/CampusChrome";
 
 type QrProviderChoice = "click_qr" | "uzum_qr";
@@ -88,8 +89,10 @@ export function CheckoutView({
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Faol MAX egasi faqat MAX'ni uzaytira oladi (PRO unga hech narsa qo'shmaydi)
+  const isMaxRenewal = user.plan === "MAX";
   const startPlan: PaidPlanTier =
-    user.plan === "PRO" && initialPlan === "PRO" ? "MAX" : initialPlan;
+    isMaxRenewal || (user.plan === "PRO" && initialPlan === "PRO") ? "MAX" : initialPlan;
   const [selectedPlan, setSelectedPlan] = useState<PaidPlanTier>(startPlan);
   // MAX faqat yillik: MAX bilan boshlansa sikl ham yillik bo'ladi
   const [cycle, setCycle] = useState<BillingCycle>(
@@ -114,7 +117,7 @@ export function CheckoutView({
   const activeQr = QR_PAYMENT_METHODS[qrProvider];
 
   const justUnlocked = verifiedOrder?.status === "PAID";
-  const alreadyMax = user.plan === "MAX" && !verifiedOrder;
+  const subscription = getSubscriptionState(user.plan, user.proExpiresAt);
 
   const handleCopyAmount = async () => {
     try {
@@ -198,7 +201,7 @@ export function CheckoutView({
       <CampusNavbar user={user} />
 
       <main className="relative z-10 mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-4 py-8 sm:py-10">
-        {justUnlocked || alreadyMax ? (
+        {justUnlocked ? (
           <section className="glass-panel w-full space-y-6 rounded-[2rem] p-8 text-center sm:p-10">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#c6f432]/65 bg-[#c6f432]/20 text-[#c6f432] shadow-[0_0_50px_rgba(198,244,50,0.4)]">
               <CheckCircle2 className="h-10 w-10" />
@@ -259,15 +262,24 @@ export function CheckoutView({
                 OBUNANI TANLANG VA TASDIQLANG
               </span>
               <h1 className="text-2xl font-black tracking-tight text-white">
-                Pro yoki Max tarifiga o&apos;tish
+                {isMaxRenewal ? "MAX obunani uzaytirish" : "Pro yoki Max tarifiga o'tish"}
               </h1>
               {user.plan === "PRO" && (
                 <p className="text-xs font-semibold text-[#c6f432]">
                   Sizda PRO faol — cheksiz AI uchun MAX tarifiga o&apos;tishingiz mumkin
                 </p>
               )}
+              {(subscription.kind === "active" || subscription.kind === "expiring") &&
+                Number.isFinite(subscription.daysLeft) && (
+                  <p className="text-xs text-zinc-300">
+                    Joriy {subscription.plan} obunangizdan {subscription.daysLeft} kun qolgan. Yangi
+                    muddat ularning ustiga qo&apos;shiladi, hech bir kun yo&apos;qolmaydi.
+                  </p>
+                )}
             </div>
 
+            {!isMaxRenewal && (
+              <>
             {/* 1. Billing Cycle Toggle (Oylik vs Yillik -20%) */}
             <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/12 bg-white/[0.03] p-1">
               <button
@@ -304,10 +316,13 @@ export function CheckoutView({
                 Yillik (-20% foyda)
               </button>
             </div>
+              </>
+            )}
 
             {/* 2. PRO ($5) vs MAX ($25/yil) Tier Selector. Max faqat yillikda mavjud */}
             {cycle === "yearly" ? (
-              <div className="grid grid-cols-2 gap-3">
+              <div className={`grid gap-3 ${isMaxRenewal ? "grid-cols-1" : "grid-cols-2"}`}>
+              {!isMaxRenewal && (
               <button
                 type="button"
                 disabled={verifying}
@@ -337,6 +352,7 @@ export function CheckoutView({
                   Barcha darslar va funksiyalar · Standart AI (kuniga 15 savol)
                 </p>
               </button>
+              )}
 
               <button
                 type="button"
