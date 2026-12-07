@@ -152,7 +152,7 @@ Payme va Click API sozlangan bo'lsa, ularning webhook manzillari:
 
 ## Dars eslatmalari (cron)
 
-Server ishlayotgan paytda dars boshlanishi har 30 soniyada tekshiriladi ([src/instrumentation.ts](src/instrumentation.ts)). Serverless muhitda (Netlify) bu ishonchli emas, shuning uchun tashqi cron xizmatidan har 5 daqiqada quyidagi so'rovni yuboring:
+Server ishlayotgan paytda dars boshlanishi har 30 soniyada tekshiriladi ([src/instrumentation.ts](src/instrumentation.ts)). Netlify'da buni [netlify/functions/scheduled-notifications.ts](netlify/functions/scheduled-notifications.ts) har 5 daqiqada avtomatik bajaradi: tashqi cron xizmati kerak emas. Kalit `CRON_SECRET`dan, u bo'lmasa `AUTH_SECRET`dan hosil qilinadi. Boshqa hostingda tashqi cron xizmatidan har 5 daqiqada quyidagi so'rovni yuboring:
 
 ```
 GET /api/cron/lesson-notifications
